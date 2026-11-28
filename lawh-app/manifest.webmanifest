@@ -1,0 +1,37 @@
+{
+  "name": "Lawh — Apprendre les langues",
+  "short_name": "Lawh",
+  "description": "Apprendre le français, l'arabe, le hassaniya, l'anglais et l'espagnol, mot après mot. Gratuit et hors connexion.",
+  "id": "/",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2e7cf",
+  "theme_color": "#1f2d6b",
+  "lang": "fr",
+  "dir": "ltr",
+  "categories": [
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

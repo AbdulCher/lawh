@@ -1,0 +1,607 @@
+/* Lawh — la logique de l'application.
+   Fichiers utilisés : i18n.js (textes de l'interface, fonction t),
+   contenu.js (LANGUES, ETAPES, REGLES, chargerContenu), config.js (serveur de traduction).
+
+   Principe : tout l'écran est dessiné par une fonction "ecran…()" qui renvoie du HTML.
+   Quand quelque chose change, on appelle afficher() pour redessiner.
+   Les boutons portent un attribut data-act="…" : un seul écouteur de clics décide quoi faire. */
+(function () {
+  "use strict";
+  const CFG = (typeof LAWH_CONFIG !== "undefined") ? LAWH_CONFIG : {};
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const melanger = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const CODES = Object.keys(LANGUES);
+
+  /* ================= 1. LA MÉMOIRE DU TÉLÉPHONE ================= */
+  const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) || defaut; } catch (e) { return defaut; } };
+  const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) {} };
+
+  // Le profil de l'élève : sa langue, son prénom, ses points, sa série, ses attestations, ses erreurs
+  const PROFIL_VIDE = { langue: null, prenom: "", points: 0, serie: { n: 0, dernier: null }, jour: { date: null, fait: 0 }, attestations: [], erreurs: {}, apprend: null };
+  let profil = Object.assign({}, PROFIL_VIDE, lire("lawh-profil", {}));
+  // Les meilleures notes, par paire de langues : notes["fr>en"] = { 1: 18, 2: 14 }
+  let notes = lire("lawh-notes", {});
+  const sauver = () => { ecrire("lawh-profil", profil); ecrire("lawh-notes", notes); };
+
+  /* ================= 2. LE CONTENU ================= */
+  let MOTS = [], NIVEAUX = [];
+  const parle = () => profil.langue;                       // la langue de l'élève (= langue de l'interface)
+  const cle = (a) => parle() + ">" + a;                     // clé d'une paire de langues
+  const nomL = (code) => LANGUES[code].nom[LANGUE_UI] || LANGUES[code].nom.fr;
+  const estRtl = (code) => LANGUES[code].dir === "rtl";
+  const classeL = (code) => (estRtl(code) ? "ar" : code === "zh" ? "zh" : "");
+  const pron = (m, code) => m[code + "_prononciation"] || "";
+  const ville = (e) => e.ville[LANGUE_UI] || e.ville.fr;
+  const theme = (e) => e.theme[LANGUE_UI] || e.theme.fr;
+  const titreNiveau = (n) => n["titre_" + LANGUE_UI] || n.titre_fr;
+
+  // Un mot est utilisable s'il existe dans la langue de l'élève ET dans la langue apprise
+  const utilisable = (m, a) => m[parle()] && m[a];
+  const motsDuNiveau = (n, a) => MOTS.filter((m) => m.niveau === n.niveau && utilisable(m, a));
+  // Un niveau est jouable s'il a au moins 3 mots (il faut 3 choix de réponse)
+  const jouables = (a) => NIVEAUX.filter((n) => motsDuNiveau(n, a).length >= 3);
+  const disponible = (a) => a !== parle() && jouables(a).length > 0;
+  const noteDe = (a, n) => (notes[cle(a)] || {})[n.niveau];
+  const reussi = (a, n) => (noteDe(a, n) ?? -1) >= REGLES.moyenne;
+  // Un niveau est ouvert si c'est le premier, ou si le précédent est réussi
+  const ouvert = (a, n) => { const l = jouables(a), i = l.indexOf(n); return i === 0 || (i > 0 && reussi(a, l[i - 1])); };
+  const nbEtoiles = (note) => REGLES.etoiles.filter((s) => note >= s).length;
+  const pourcentage = (a) => { const l = jouables(a); return l.length ? Math.round(100 * l.filter((n) => reussi(a, n)).length / l.length) : 0; };
+  const niveauxEtape = (a, e) => jouables(a).filter((n) => n.etape === e.num);
+  const etapeFinie = (a, e) => { const l = niveauxEtape(a, e); return l.length > 0 && l.every((n) => reussi(a, n)); };
+  const routeFinie = (a) => ETAPES.every((e) => etapeFinie(a, e));
+  const niveauActuel = (a) => jouables(a).find((n) => ouvert(a, n) && !reussi(a, n));
+
+  /* ================= 3. POINTS, SÉRIE ET OBJECTIF DU JOUR ================= */
+  const jourTexte = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const aujourdhui = () => jourTexte(new Date());
+  const hier = () => { const d = new Date(); d.setDate(d.getDate() - 1); return jourTexte(d); };
+  const serie = () => ([aujourdhui(), hier()].includes(profil.serie.dernier) ? profil.serie.n : 0);
+  const objectifFait = () => profil.jour.date === aujourdhui() && profil.jour.fait >= 1;
+
+  // Appelée à la fin de chaque niveau : met à jour la note, les points, la série
+  function enregistrerPartie(a, n, note) {
+    const ancienne = noteDe(a, n);
+    notes[cle(a)] = notes[cle(a)] || {};
+    notes[cle(a)][n.niveau] = Math.max(ancienne ?? 0, note);
+    const gain = Math.max(0, note - (ancienne ?? 0));        // on ne gagne que ce qu'on améliore
+    let bonus = 0;
+    if (profil.jour.date !== aujourdhui()) { bonus = REGLES.bonusJour; profil.jour = { date: aujourdhui(), fait: 0 }; }
+    profil.jour.fait++;
+    if (profil.serie.dernier !== aujourdhui()) {
+      profil.serie = { n: profil.serie.dernier === hier() ? profil.serie.n + 1 : 1, dernier: aujourdhui() };
+    }
+    profil.points += gain + bonus;
+    // Attestation : si l'étape de ce niveau vient d'être terminée
+    const e = ETAPES.find((x) => x.num === n.etape);
+    let nouvelle = null;
+    if (e && etapeFinie(a, e) && !profil.attestations.some((x) => x.apprend === a && x.parle === parle() && x.etape === e.num)) {
+      nouvelle = { parle: parle(), apprend: a, etape: e.num, date: aujourdhui() };
+      profil.attestations.push(nouvelle);
+    }
+    sauver();
+    return { gain, bonus, nouvelle };
+  }
+
+  // Les erreurs à revoir, par paire de langues
+  const erreurs = (a) => (profil.erreurs[cle(a)] = profil.erreurs[cle(a)] || []);
+  const noterErreur = (a, id) => { const l = erreurs(a); if (!l.includes(id)) l.push(id); };
+  const oublierErreur = (a, id) => { profil.erreurs[cle(a)] = erreurs(a).filter((x) => x !== id); };
+
+  /* ================= 4. LA VOIX DU TÉLÉPHONE ================= */
+  const synth = window.speechSynthesis;
+  const voix = {};
+  function chargerVoix() {
+    if (!synth) return;
+    const toutes = synth.getVoices();
+    ["fr", "ar", "en", "es", "zh"].forEach((l) => { voix[l] = toutes.find((v) => v.lang.toLowerCase().startsWith(l)) || null; });
+  }
+  if (synth) { chargerVoix(); synth.onvoiceschanged = chargerVoix; }
+  const peutParler = (code) => !!(synth && LANGUES[code].voix && voix[LANGUES[code].voix]);
+  function parler(texte, code) {
+    if (!peutParler(code)) return;
+    const v = voix[LANGUES[code].voix];
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(texte);
+    u.voice = v; u.lang = v.lang; u.rate = 0.8;
+    synth.speak(u);
+  }
+
+  /* ================= 5. PETITS DESSINS (icônes) ================= */
+  const ICONES = {
+    retour: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>',
+    fermer: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    etoile: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/></svg>',
+    flamme: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="#f2b705"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg>',
+    cadenas: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    ok: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg>',
+    haut_parleur: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+    revoir: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg>',
+    partage: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/></svg>',
+    maison: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2a1708" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>',
+    // Les symboles des étapes
+    puits: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M5 10h14M7 10v9h10v-9M9 10V6h6v4M12 3v3"/></svg>`,
+    porte: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h16M6 20v-8a6 6 0 0 1 12 0v8M10 20v-5a2 2 0 0 1 4 0v5"/></svg>`,
+    palmier: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M12 21V10M12 10c-3-4-7-4-9-2M12 10c3-4 7-4 9-2M12 10c-1-4-4-6-7-6M12 10c1-4 4-6 7-6"/></svg>`,
+    livre: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6zM12 6v14.5"/></svg>`,
+    chameau: '<svg aria-hidden="true" width="62" height="48" viewBox="0 0 62 48"><path d="M8 30c0-8 6-12 12-12 3-6 9-6 12 0 4-4 10-2 11 3l6-9c2-3 6-2 6 1v4l-5 2-6 11c-1 3-3 4-6 4H14c-4 0-6-2-6-4z" fill="#7a4a1c"/><path d="M14 34v12M22 34v12M38 34v12M44 34v12" stroke="#7a4a1c" stroke-width="3.2" stroke-linecap="round"/><path d="M18 20c4-2 10-2 14 0" stroke="#f2b705" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'
+  };
+  const symbole = (e, couleur) => ICONES[e.symbole](couleur || (e.num === 1 ? "#8a5a12" : e.couleur));
+  const etoilesTexte = (k) => "★".repeat(k) + "☆".repeat(3 - k);
+  const boutonVoix = (texte, code) => peutParler(code) ? `<button class="spk" data-act="dire" data-t="${esc(texte)}" data-l="${code}" aria-label="${esc(t("ecouter"))}">${ICONES.haut_parleur}</button>` : "";
+
+  /* ================= 6. LES ÉCRANS ================= */
+  let vue = "accueil";   // l'écran affiché
+  let mode = "comprendre";
+  let Q = null;          // la partie en cours (quiz)
+  let R = null;          // le dernier résultat
+  let choixUI = profil.langue || "fr";
+
+  // --- 6.1 Bienvenue : « Quelle langue parlez-vous ? » ---
+  function ecranBienvenue() {
+    const noms = { fr: "Français", ar: "العربية", en: "English", es: "Español" };
+    return `<div class="bienvenue">
+      <svg class="dunes" aria-hidden="true" viewBox="0 0 390 220" preserveAspectRatio="none"><path d="M0 130 Q 90 70 190 120 T 390 100 V220 H0Z" fill="#2b3a80"/><path d="M0 170 Q 120 120 230 165 T 390 155 V220 H0Z" fill="#c48f4e"/><path d="M0 195 Q 140 165 260 192 T 390 188 V220 H0Z" fill="#e6c48d"/></svg>
+      <div class="haut">
+        <svg aria-hidden="true" width="58" height="70" viewBox="0 0 46 56"><rect x="16" y="0" width="14" height="10" rx="4" fill="#c48f4e"/><path d="M3 22 Q3 6 23 6 Q43 6 43 22 V52 Q43 55 40 55 H6 Q3 55 3 52Z" fill="#e6c48d"/><path d="M12 28 H34 M14 36 H32 M17 44 H29" stroke="#2a1708" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <div class="marque">Lawh <span>اللَّوْح</span></div>
+        <h1>Quelle langue parlez-vous ?</h1>
+        <p class="multi ar" style="font-size:19px">ما هي اللغة التي تتكلمها؟</p>
+        <p class="multi">Which language do you speak? · ¿Qué idioma hablas?</p>
+      </div>
+      <div class="choix-ui" role="group">
+        ${LANGUES_INTERFACE.map((c) => `<button data-act="choixUI" data-c="${c}" aria-pressed="${choixUI === c}"${c === "ar" ? ' class="ar"' : ""}><span class="rond">${choixUI === c ? ICONES.ok : ""}</span><span>${noms[c]}</span></button>`).join("")}
+      </div>
+      <label>${esc(t("prenomLabel"))}<input id="prenom" maxlength="40" autocomplete="given-name" placeholder="${esc(t("prenomPh"))}" value="${esc(profil.prenom)}"></label>
+      <div class="bientot"><span class="badge">${esc(t("bientot"))}</span><span>Pulaar · Wolof · Soninké · Hassaniya</span></div>
+      <div class="bas"><button class="btn gold large" data-act="commencer">${esc(t("continuer"))}</button><p>${esc(t("changerPlusTard"))}</p></div>
+    </div>`;
+  }
+
+  // --- 6.2 Accueil : les deux cartes de langues ---
+  function carteLangue(code) {
+    if (code === parle()) return `<div class="langue moi"><b>${esc(nomL(code))}</b><small>${esc(t("votreLangue"))}</small></div>`;
+    if (!disponible(code)) return `<div class="langue vide"><b>${esc(nomL(code))}</b><small>${esc(t("bientot"))}</small></div>`;
+    const p = pourcentage(code), actif = code === profil.apprend;
+    return `<button class="langue${actif ? " active" : ""}" data-act="apprendre" data-c="${code}"><b>${esc(nomL(code))}</b><small class="${classeL(code)}">${p > 0 ? esc(t("pourcent", { p })) : esc(LANGUES[code].natif)}</small></button>`;
+  }
+  function ecranAccueil() {
+    const a = profil.apprend && disponible(profil.apprend) ? profil.apprend : null;
+    const n = a && niveauActuel(a), e = n && ETAPES.find((x) => x.num === n.etape);
+    const groupe = (g) => CODES.filter((c) => LANGUES[c].groupe === g).map(carteLangue).join("");
+    return `<header class="entete"><div class="ligne">
+        <div class="titres"><div class="petit">${esc(t("bonjour"))}</div><div class="grand">${esc(profil.prenom || t("apprenant"))}</div></div>
+        <span class="pill clair">${ICONES.flamme}${esc(t("jours", { n: serie() }))}</span>
+        <span class="pill or">${ICONES.etoile}${esc(t("pts", { n: profil.points }))}</span>
+      </div></header>
+      <div class="corps">
+        ${a ? `<button class="reprendre" data-act="route" data-c="${a}">
+          <span class="rond" style="background:${e ? e.couleur : "var(--indigo)"};color:${e ? e.encre : "#fff"}">${e ? symbole(e, e.encre) : ICONES.etoile}</span>
+          <span class="txt"><small style="color:var(--mute)">${esc(t("reprendre"))} · ${esc(nomL(a))}</small><br>
+          <b>${n ? esc(t("etapeNiveau", { e: e.num, ville: ville(e), n: jouables(a).indexOf(n) + 1 })) : esc(t("route"))}</b>
+          <span class="barre" style="display:block"><i style="width:${pourcentage(a)}%;background:${e ? e.couleur : "var(--gold)"}"></i></span></span>
+        </button>` : ""}
+        <section class="groupe nat">
+          <svg class="deco" aria-hidden="true" width="110" height="70" viewBox="0 0 120 70"><path d="M60 10 a 26 26 0 1 0 22 40 a 21 21 0 1 1 -22 -40z" fill="#f2b705"/><path d="M88 14l2.5 5.5 6 .6-4.5 4 1.3 5.9-5.3-3-5.3 3 1.3-5.9-4.5-4 6-.6z" fill="#f2b705"/></svg>
+          <h2>${esc(t("natTitre"))}</h2><p>${esc(t("natSous"))}</p>
+          <div class="grille">${groupe("nationale")}</div>
+        </section>
+        <section class="groupe int">
+          <svg class="deco" aria-hidden="true" width="90" height="90" viewBox="0 0 90 90"><circle cx="45" cy="45" r="34" fill="none" stroke="#fff" stroke-width="3"/><path d="M11 45h68M45 11c-12 12-12 56 0 68M45 11c12 12 12 56 0 68" fill="none" stroke="#fff" stroke-width="3"/></svg>
+          <h2>${esc(t("intTitre"))}</h2><p>${esc(t("intSous"))}</p>
+          <div class="grille">${groupe("internationale")}</div>
+        </section>
+      </div>`;
+  }
+
+  // --- 6.3 La route de la caravane ---
+  const POS = [70, 220, 145];   // positions horizontales des niveaux, en zigzag (sur une largeur de 390)
+  const pc = (x) => (x / 390 * 100).toFixed(2) + "%"; // converties en % pour s'adapter à tous les écrans
+  function cheminEtape(a, e, rangDepart) {
+    const niv = niveauxEtape(a, e);
+    if (!niv.length) return `<p class="note-bas" style="padding:10px 4px 16px">${esc(t("etapeVide"))}</p>`;
+    const H = 90, haut = 18 + niv.length * H;
+    const centres = niv.map((n, i) => ({ x: POS[(rangDepart + i) % 3] + 32, y: 18 + i * H + 32 }));
+    let d = "";
+    centres.forEach((c, i) => { if (i) { const p = centres[i - 1]; d += `M${p.x} ${p.y} C ${p.x} ${(p.y + c.y) / 2}, ${c.x} ${(p.y + c.y) / 2}, ${c.x} ${c.y} `; } });
+    const actuel = niveauActuel(a);
+    const finie = etapeFinie(a, e);
+    const noeuds = niv.map((n, i) => {
+      const x = POS[(rangDepart + i) % 3], y = 18 + i * H, note = noteDe(a, n), ouv = ouvert(a, n);
+      const gauche = x > 180, lab = gauche ? `left:${pc(x - 160)}` : `left:${pc(x + 78)}`;
+      const rang = jouables(a).indexOf(n) + 1;
+      let rond, etiquette;
+      if (n === actuel) {
+        rond = `<button class="noeud actuel" data-act="jouer" data-n="${n.niveau}" style="left:${pc(x - 4)};top:${y - 4}px;border-color:${e.couleur};color:${e.couleur}" aria-label="${esc(titreNiveau(n))}">${rang}</button>
+                <span class="chameau" style="left:${pc(gauche ? x + 78 : Math.max(0, x - 64))};top:${y + 14}px">${ICONES.chameau}</span>`;
+        etiquette = `<div class="etiquette${gauche ? " gauche" : ""}" style="${lab};top:${y - 2}px"><b>${esc(titreNiveau(n))}</b>
+          <button class="btn gold" data-act="jouer" data-n="${n.niveau}" style="min-height:44px;margin-top:4px;padding:0 14px;font-size:14px">${esc(t("jouer"))}</button>
+          ${note != null ? `<div class="note" style="color:${e.num === 1 ? "#8a5a12" : e.couleur}">${note}/20</div>` : ""}</div>`;
+      } else if (ouv) {
+        rond = `<button class="noeud" data-act="jouer" data-n="${n.niveau}" style="left:${pc(x)};top:${y}px;background:${e.couleur};color:${e.encre}" aria-label="${esc(titreNiveau(n))} ${note ?? ""}/20">${rang}</button>`;
+        etiquette = `<div class="etiquette${gauche ? " gauche" : ""}" style="${lab};top:${y + 10}px"><b>${esc(titreNiveau(n))}</b><span class="note" style="color:${e.num === 1 ? "#8a5a12" : e.couleur}">${etoilesTexte(nbEtoiles(note ?? 0))} · ${note ?? 0}/20</span></div>`;
+      } else {
+        rond = `<div class="noeud ferme" role="img" aria-label="${esc(titreNiveau(n))}" style="left:${pc(x)};top:${y}px">${ICONES.cadenas}</div>`;
+        etiquette = `<div class="etiquette${gauche ? " gauche" : ""}" style="${lab};top:${y + 20}px;color:#6f6758">${esc(titreNiveau(n))}</div>`;
+      }
+      return rond + etiquette;
+    }).join("");
+    return `<div class="chemin" style="height:${haut}px"><svg class="trace" width="100%" height="${haut}" viewBox="0 0 390 ${haut}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="${finie || niv.some((n) => ouvert(a, n)) ? "#c9a96a" : "#d9ccb0"}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/></svg>
+      <div style="position:relative;width:100%;height:${haut}px">${noeuds}</div></div>`;
+  }
+  function ecranRoute() {
+    const a = profil.apprend, nbErr = erreurs(a).length;
+    let rang = 0;
+    const etapes = ETAPES.map((e) => {
+      const niv = niveauxEtape(a, e), finie = etapeFinie(a, e), enCours = !finie && niv.some((n) => ouvert(a, n));
+      const statut = !niv.length ? `<span class="statut">${esc(t("bientot"))}</span>`
+        : finie ? `<button class="statut" data-act="attest" data-e="${e.num}" style="background:var(--card);color:var(--ink)">${ICONES.ok}${esc(t("attestation"))}</button>`
+        : enCours ? `<span class="statut">${esc(t("enCours"))}</span>` : `<span style="display:grid">${ICONES.cadenas}</span>`;
+      const html = `<section class="etape${!niv.length ? " vide" : (!finie && !enCours ? " verrou" : "")}" style="background:${e.couleur};color:${e.encre}">
+          <span class="symb">${symbole(e)}</span>
+          <span class="txt"><b>${esc(t("etapeN", { n: e.num, ville: ville(e) }))}</b><small>${esc(theme(e))}</small></span>${statut}
+        </section>${cheminEtape(a, e, rang)}`;
+      rang += niv.length;
+      return html;
+    }).join("");
+    const fini = routeFinie(a);
+    return `<header class="entete">
+        <div class="ligne">
+          <button class="icone" data-act="nav" data-v="accueil" aria-label="${esc(t("retour"))}">${ICONES.retour}</button>
+          <div class="titres"><div class="petit">${esc(nomL(parle()))} → ${esc(nomL(a))}</div><div class="grand">${esc(t("route"))}</div></div>
+          <span class="pill or">${ICONES.etoile}${profil.points}</span>
+        </div>
+        <div class="objectif">${ICONES.flamme}<span>${esc(t("serieObjectif", { n: serie() }))}</span><span class="badge">${objectifFait() ? "1 / 1" : "0 / 1"}</span></div>
+      </header>
+      <div class="corps">
+        <div class="modes" role="group">
+          <button data-act="mode" data-m="comprendre" aria-pressed="${mode === "comprendre"}">${esc(t("modeComprendre"))} · ${esc(nomL(a))} → ${esc(nomL(parle()))}</button>
+          <button data-act="mode" data-m="traduire" aria-pressed="${mode === "traduire"}">${esc(t("modeTraduire"))} · ${esc(nomL(parle()))} → ${esc(nomL(a))}</button>
+        </div>
+        ${nbErr ? `<button class="btn ghost" data-act="revoir">${ICONES.revoir}${esc(t("revoirErreurs", { n: nbErr }))}</button>` : ""}
+        ${etapes}
+        <section class="arrivee">
+          <div class="ligne"><span class="carre">${ICONES.maison}</span><div><div style="font-size:12px;color:var(--wood1)">${esc(t("arrivee"))}</div><div style="font-size:17px;font-weight:700">${esc(t("biblio"))}</div></div></div>
+          <p>${esc(t("biblioTexte"))}</p>
+          ${fini ? `<button class="btn gold" data-act="biblio">${esc(t("entrer"))}</button>` : ""}
+        </section>
+      </div>`;
+  }
+
+  // --- 6.4 Le quiz ---
+  // Les deux mauvaises réponses : faciles (autres thèmes) ou difficiles (même thème, même niveau)
+  function mauvaisesReponses(a, m, n, lr) {
+    const autres = MOTS.filter((x) => x !== m && utilisable(x, a) && x[lr] !== m[lr]);
+    const groupes = n && n.facile
+      ? [autres.filter((x) => x["catégorie"] !== m["catégorie"]), autres]
+      : [autres.filter((x) => x["catégorie"] === m["catégorie"]), autres.filter((x) => x.niveau === m.niveau), autres];
+    const choisis = [];
+    for (const g of groupes) for (const x of melanger(g)) if (choisis.length < 2 && !choisis.some((c) => c[lr] === x[lr])) choisis.push(x);
+    return choisis;
+  }
+  const langQ = (a) => (mode === "comprendre" ? a : parle());
+  const langR = (a) => (mode === "comprendre" ? parle() : a);
+
+  // Toujours 10 questions : si un niveau a moins de 10 mots, certains reviennent
+  function demarrer(a, n, liste, revision) {
+    let mots = melanger(liste);
+    while (mots.length < REGLES.questions && !revision) mots = mots.concat(melanger(liste));
+    mots = mots.slice(0, REGLES.questions);
+    Q = { a, n, revision, i: 0, bonnes: 0, repondu: false,
+      questions: mots.map((m) => ({ m, choix: melanger([m].concat(mauvaisesReponses(a, m, n, langR(a)))) })) };
+    vue = "quiz"; afficher();
+  }
+  function ecranQuiz() {
+    const q = Q.questions[Q.i], lq = langQ(Q.a), lr = langR(Q.a), e = Q.n && ETAPES.find((x) => x.num === Q.n.etape);
+    return `<div class="corps" style="padding-top:calc(14px + env(safe-area-inset-top))">
+      <div class="qhead">
+        <button class="icone" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" data-act="route" data-c="${Q.a}" aria-label="${esc(t("retour"))}">${ICONES.fermer}</button>
+        <strong style="flex:1">${esc(Q.revision ? t("revisionTitre") : titreNiveau(Q.n))}</strong>
+        <span>${Q.i + 1} / ${Q.questions.length}</span>
+        <div class="qbar" style="flex-basis:100%" aria-hidden="true"><i style="width:${Q.i / Q.questions.length * 100}%;${e ? "background:" + e.couleur : ""}"></i></div>
+      </div>
+      <div class="lawh">
+        <p class="ask">${esc(mode === "comprendre" ? t("queVeutDire") : t("commentDit", { l: nomL(Q.a) }))}</p>
+        <p class="mot ${classeL(lq)}${estRtl(lq) ? "" : " ltr"}">${esc(q.m[lq])}</p>
+        ${pron(q.m, lq) ? `<p class="pr">${esc(pron(q.m, lq))}</p>` : ""}
+        ${boutonVoix(q.m[lq], lq)}
+      </div>
+      <div class="opts">${q.choix.map((o, k) => `<button class="opt${estRtl(lr) ? " rtl" : ""}" data-act="repondre" data-o="${k}"><span class="k">${"ABC"[k]}</span><span class="t ${classeL(lr)}">${esc(o[lr])}${pron(o, lr) ? `<small>${esc(pron(o, lr))}</small>` : ""}</span></button>`).join("")}</div>
+      <div class="fb" id="fb" aria-live="polite"></div>
+    </div>`;
+  }
+  function repondre(k) {
+    if (Q.repondu) return; Q.repondu = true;
+    const q = Q.questions[Q.i], bon = q.choix[k] === q.m;
+    if (bon) { Q.bonnes++; if (Q.revision) oublierErreur(Q.a, q.m.id); } else noterErreur(Q.a, q.m.id);
+    sauver();
+    document.querySelectorAll(".opt").forEach((b, j) => { b.disabled = true; if (q.choix[j] === q.m) b.classList.add("ok"); else if (j === k) b.classList.add("ko"); });
+    const bravo = t("bravo");
+    const msg = bon ? bravo[Math.floor(Math.random() * bravo.length)] : t("faux", { r: q.m[langR(Q.a)] });
+    const dernier = Q.i + 1 >= Q.questions.length;
+    $("fb").innerHTML = `<span style="color:${bon ? "var(--green)" : "var(--red)"}">${esc(msg)}</span><button class="btn gold" data-act="suivant" id="suivant">${esc(dernier ? t("voirNote") : t("suivant"))}</button>`;
+    if (navigator.vibrate && !bon) navigator.vibrate(120);
+    $("suivant").focus();
+  }
+  function suivant() {
+    Q.i++; Q.repondu = false;
+    if (Q.i < Q.questions.length) { afficher(); return; }
+    if (Q.revision) { R = { revision: true, a: Q.a, bonnes: Q.bonnes, total: Q.questions.length }; vue = "resultat"; afficher(); return; }
+    const note = Q.bonnes * REGLES.pointsParBonne;
+    const avant = jouables(Q.a);
+    const res = enregistrerPartie(Q.a, Q.n, note);
+    R = Object.assign({ a: Q.a, n: Q.n, note, bonnes: Q.bonnes, suivantNiv: avant[avant.indexOf(Q.n) + 1] || null }, res);
+    vue = "resultat"; afficher();
+  }
+
+  // --- 6.5 Le résultat ---
+  function ecranResultat() {
+    if (R.revision) {
+      return `<div class="corps" style="padding-top:calc(30px + env(safe-area-inset-top));text-align:center">
+        <h1 class="titre-page">${esc(t("revisionTitre"))}</h1>
+        <p class="lead">${esc(t("revisionFin", { ok: R.bonnes, n: R.total }))}</p>
+        ${erreurs(R.a).length ? `<button class="btn ghost" data-act="revoir">${ICONES.revoir}${esc(t("revoirErreurs", { n: erreurs(R.a).length }))}</button>` : `<p>${esc(t("aucuneErreur"))}</p>`}
+        <button class="btn gold large" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button></div>`;
+    }
+    const e = ETAPES.find((x) => x.num === R.n.etape), ok = R.note >= REGLES.moyenne, k = nbEtoiles(R.note);
+    const suiv = R.suivantNiv, eSuiv = suiv && ETAPES.find((x) => x.num === suiv.etape);
+    let principal;
+    if (!ok) principal = `<button class="btn gold large" data-act="jouer" data-n="${R.n.niveau}">${esc(t("reessayer"))}</button>`;
+    else if (!suiv) principal = routeFinie(R.a) ? `<button class="btn gold large" data-act="biblio">${esc(t("entrer"))}</button>` : `<button class="btn gold large" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button>`;
+    else if (eSuiv.num !== e.num) principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("continuerVers", { ville: ville(eSuiv) }))}</button>`;
+    else principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("niveauSuivant"))}</button>`;
+    const nbErr = erreurs(R.a).length;
+    return `<div class="res-haut" style="background:${e.couleur};color:${e.encre}">
+        ${ok ? `<svg class="confetti" aria-hidden="true" viewBox="0 0 390 300" preserveAspectRatio="none"><rect x="40" y="40" width="10" height="5" rx="2" fill="#f2b705"/><rect x="320" y="60" width="10" height="5" rx="2" fill="#fffaf0"/><circle cx="80" cy="150" r="4" fill="#fffaf0"/><circle cx="300" cy="170" r="5" fill="#f2b705"/><rect x="345" y="130" width="10" height="5" rx="2" fill="#f2b705"/><rect x="25" y="205" width="10" height="5" rx="2" fill="#fffaf0"/></svg>` : ""}
+        <div class="ligne"><span style="font-size:13px;opacity:.85">${esc(t("etapeN", { n: e.num, ville: ville(e) }))} · ${esc(titreNiveau(R.n))}</span>
+          <button class="icone" style="background:#ffffff26;color:inherit" data-act="route" data-c="${R.a}" aria-label="${esc(t("retourRoute"))}">${ICONES.fermer}</button></div>
+        <div class="centre">
+          <div class="etoiles" aria-label="${k}/3">${"★".repeat(k)}<span class="vide">${"★".repeat(3 - k)}</span></div>
+          <div class="note-rond"><b>${R.note}</b><span>${esc(t("sur20"))}</span></div>
+          <h1>${esc(ok ? t("moyenneOk") : t("moyenneKo"))}</h1>
+          <p>${esc(t("detailNote", { b: R.bonnes, m: REGLES.moyenne }))}</p>
+        </div>
+      </div>
+      <div class="corps">
+        <div class="stats"><div><b style="color:${e.num === 1 ? "#8a5a12" : e.couleur}">+${R.gain}</b><span>${esc(t("points"))}</span></div><div><b style="color:${e.num === 1 ? "#8a5a12" : e.couleur}">+${R.bonus}</b><span>${esc(t("bonusJour"))}</span></div><div><b>${profil.points}</b><span>${esc(t("total"))}</span></div></div>
+        ${R.nouvelle ? `<button class="carte-attest" data-act="attest" data-e="${e.num}">
+            <svg aria-hidden="true" width="52" height="60" viewBox="0 0 52 60"><rect x="2" y="2" width="48" height="40" rx="6" fill="${e.couleur}"/><rect x="8" y="9" width="36" height="4" rx="2" fill="#fffaf0"/><rect x="12" y="17" width="28" height="3" rx="1.5" fill="#fffaf0aa"/><rect x="12" y="24" width="22" height="3" rx="1.5" fill="#fffaf0aa"/><circle cx="26" cy="44" r="10" fill="#f2b705"/><path d="M20 52l-3 8 9-4 9 4-3-8" fill="#d9a441"/></svg>
+            <span style="flex:1"><small style="font-weight:600;color:var(--mute)">${esc(t("etapeFinie", { n: e.num }))}</small><br><b>${esc(t("attestPrete", { ville: ville(e) }))}</b><br><small style="color:var(--mute)">${esc(t("voirAttest"))} →</small></span>
+          </button>` : ""}
+        ${principal}
+        <div class="deux">
+          <button class="btn ghost" data-act="revoir"${nbErr ? "" : " disabled"}>${ICONES.revoir}${esc(t("revoirErreurs", { n: nbErr }))}</button>
+          <button class="btn wa" data-act="partager">${ICONES.partage}${esc(t("partager"))}</button>
+        </div>
+        <button class="lien-discret" style="border:0;background:none" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button>
+      </div>`;
+  }
+
+  // --- 6.6 L'attestation : une image dessinée avec <canvas> ---
+  let attestation = null, retourAttest = "route";
+  function dessinerAttestation(x) {
+    const e = ETAPES.find((s) => s.num === x.etape);
+    const c = document.createElement("canvas"); c.width = 1200; c.height = 850;
+    const g = c.getContext("2d");
+    const police = (taille, gras) => `${gras ? "700 " : ""}${taille}px "Noto Naskh Arabic", system-ui, sans-serif`;
+    g.fillStyle = "#f2e7cf"; g.fillRect(0, 0, 1200, 850);
+    g.strokeStyle = e.couleur; g.lineWidth = 28; g.strokeRect(14, 14, 1172, 822);
+    g.strokeStyle = "#f2b705"; g.lineWidth = 4; g.strokeRect(46, 46, 1108, 758);
+    g.fillStyle = e.couleur; g.beginPath(); g.arc(600, 150, 62, 0, Math.PI * 2); g.fill();
+    g.fillStyle = e.encre; g.font = police(64, true); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(e.num), 600, 154);
+    g.direction = LANGUE_UI === "ar" ? "rtl" : "ltr";
+    g.fillStyle = "#1f2d6b"; g.font = police(54, true); g.fillText(t("attestTitre"), 600, 285);
+    g.fillStyle = "#1a1d38"; g.font = police(76, true); g.fillText(profil.prenom || t("apprenant"), 600, 400);
+    g.fillStyle = "#3a3550"; g.font = police(38); g.fillText(t("attestCorps", { n: e.num, ville: ville(e) }), 600, 490);
+    g.fillText(t("attestLangue", { langue: nomL(x.apprend) }), 600, 545);
+    g.font = police(30); g.fillStyle = "#5f5a6e"; g.fillText(t("attestDate", { date: x.date.split("-").reverse().join("/") }), 600, 610);
+    g.fillStyle = "#1f2d6b"; g.font = police(40, true); g.fillText("Lawh · اللَّوْح", 600, 720);
+    g.font = police(24); g.fillStyle = "#5f5a6e"; g.fillText(t("sousTitre"), 600, 765);
+    return c;
+  }
+  function ecranAttestation() {
+    const c = dessinerAttestation(attestation);
+    const url = c.toDataURL("image/png");
+    const nom = `lawh-attestation-etape${attestation.etape}-${attestation.apprend}.png`;
+    return `<div class="corps" style="padding-top:calc(14px + env(safe-area-inset-top))">
+      <div class="qhead"><button class="icone" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" data-act="fermerAttest" aria-label="${esc(t("retour"))}">${ICONES.retour}</button><strong>${esc(t("attestation"))}</strong></div>
+      <img class="attest-img" src="${url}" alt="${esc(t("attestTitre"))}">
+      <a class="btn gold large" href="${url}" download="${nom}">${esc(t("telecharger"))}</a>
+      <button class="btn wa large" data-act="partagerAttest">${ICONES.partage}${esc(t("partager"))}</button>
+    </div>`;
+  }
+
+  // --- 6.7 La bibliothèque de Chinguetti (l'Espace avancé) ---
+  function ecranBiblio() {
+    const carte = (titre, texte, badge) => `<div class="biblio-carte"><span class="carre">${ICONES.livre("#fff")}</span><span class="txt"><b>${esc(titre)}</b>${texte ? `<small style="color:var(--mute)">${esc(texte)}</small>` : ""}</span><span class="badge">${esc(badge)}</span></div>`;
+    return `<header class="entete" style="background:var(--woodink)"><div class="ligne">
+        <button class="icone" data-act="route" data-c="${profil.apprend}" aria-label="${esc(t("retour"))}">${ICONES.retour}</button>
+        <div class="titres"><div class="petit">${esc(nomL(profil.apprend))}</div><div class="grand">${esc(t("biblio"))}</div></div></div></header>
+      <div class="corps">
+        <h1 class="titre-page">${esc(t("biblioBienvenue"))}</h1>
+        <p class="lead">${esc(t("biblioIntro"))}</p>
+        ${carte(t("histoires"), "", t("enPreparation"))}
+        ${carte(t("dialogues"), "", t("enPreparation"))}
+        ${carte(t("tuteur"), "", t("enPreparation"))}
+        ${carte(t("ambassadeur"), t("ambassadeurTexte"), t("enPreparation"))}
+      </div>`;
+  }
+
+  // --- 6.8 Mon parcours (profil et réglages) ---
+  let confirmerEffacement = false;
+  function ecranParcours() {
+    const noms = { fr: "Français", ar: "العربية", en: "English", es: "Español" };
+    return `<header class="entete"><div class="ligne"><div class="titres"><div class="grand">${esc(t("parcoursTitre"))}</div><div class="petit">${esc(profil.prenom || t("apprenant"))}</div></div></div></header>
+      <div class="corps">
+        <div class="stats"><div><b>${profil.points}</b><span>${esc(t("statPoints"))}</span></div><div><b>${serie()}</b><span>${esc(t("statSerie"))}</span></div><div><b>${profil.attestations.length}</b><span>${esc(t("statAttest"))}</span></div></div>
+        <section class="boite"><h2>${esc(t("mesAttest"))}</h2>
+          ${profil.attestations.length ? `<div class="liste-attest">${profil.attestations.map((x, i) => { const e = ETAPES.find((s) => s.num === x.etape); return `<button data-act="voirAttest" data-i="${i}"><span class="pastille" style="background:${e.couleur}"></span><span style="flex:1"><b>${esc(t("etapeN", { n: e.num, ville: ville(e) }))}</b><br><small>${esc(nomL(x.apprend))} · ${esc(x.date.split("-").reverse().join("/"))}</small></span></button>`; }).join("")}</div>` : `<p class="note-bas">${esc(t("aucuneAttest"))}</p>`}
+        </section>
+        <section class="boite"><h2>${esc(t("langueApp"))}</h2>
+          <div class="chips-ui">${LANGUES_INTERFACE.map((c) => `<button data-act="changerUI" data-c="${c}" aria-pressed="${profil.langue === c}"${c === "ar" ? ' class="ar"' : ""}>${noms[c]}</button>`).join("")}</div>
+        </section>
+        <section class="boite"><h2>${esc(t("prenom"))}</h2>
+          <input id="prenom2" maxlength="40" value="${esc(profil.prenom)}" aria-label="${esc(t("prenom"))}">
+          <button class="btn" data-act="sauverPrenom" id="btnPrenom">${esc(t("enregistrer"))}</button>
+        </section>
+        <button class="btn ghost" data-act="effacer" style="color:var(--red)">${esc(confirmerEffacement ? t("confirmerEffacer") : t("effacer"))}</button>
+        <a class="lien-discret" href="politique-confidentialite.html">${esc(t("confidentialite"))}</a>
+      </div>`;
+  }
+
+  // --- 6.9 Traduire ---
+  let trDe = null, trVers = null, dernierTexte = "", sortie = { texte: "", code: "fr", badge: "", vide: true };
+  function ecranTraduire() {
+    trDe = trDe || parle(); trVers = trVers || (profil.apprend && profil.apprend !== trDe ? profil.apprend : CODES.find((c) => c !== trDe));
+    const options = (sel) => CODES.map((c) => `<option value="${c}"${c === sel ? " selected" : ""}>${esc(nomL(c))}</option>`).join("");
+    const exemples = MOTS.filter((m) => m[trDe] && m.niveau >= 8).slice(0, 3);
+    return `<header class="entete"><div class="ligne"><div class="titres"><div class="grand">${esc(t("traduireTitre"))}</div><div class="petit">${esc(navigator.onLine ? t("enLigne") : t("horsLigne"))}</div></div></div></header>
+      <div class="corps">
+        <p class="lead">${esc(t("traduireLead"))}</p>
+        <div class="dirs">
+          <label class="sel">${esc(t("de"))}<select id="trDe">${options(trDe)}</select></label>
+          <button class="btn ghost" data-act="inverser" aria-label="⇄" style="min-width:48px">⇄</button>
+          <label class="sel">${esc(t("vers"))}<select id="trVers">${options(trVers)}</select></label>
+        </div>
+        <textarea id="src" class="${classeL(trDe)}" dir="${LANGUES[trDe].dir}" aria-label="${esc(t("traduireTitre"))}">${esc(dernierTexte)}</textarea>
+        <div class="chips">${exemples.map((m) => `<button class="chip ${classeL(trDe)}" data-act="exemple">${esc(m[trDe])}</button>`).join("")}</div>
+        <div class="deux"><button class="btn gold" data-act="traduire" id="go">${esc(t("btnTraduire"))}</button><button class="btn ghost" data-act="copier" id="copier">${esc(t("copier"))}</button></div>
+        ${peutParler(trVers) ? `<button class="btn ghost" data-act="ecouterTrad">${ICONES.haut_parleur}${esc(t("ecouter"))}</button>` : ""}
+        <div class="out${sortie.vide ? " vide" : ""}${!sortie.vide && estRtl(sortie.code) ? " rtl" : ""} ${sortie.vide ? "" : classeL(sortie.code)}" id="out" aria-live="polite">${esc(sortie.vide ? (sortie.texte || t("traductionIci")) : sortie.texte)}</div>
+        ${sortie.badge ? `<p class="note-bas">${esc(sortie.badge)}</p>` : ""}
+        <p class="note-bas">${esc(t("noteTrad"))}</p>
+      </div>`;
+  }
+  // Dictionnaire hors ligne : pour chaque langue, texte simplifié -> mot
+  const simplifier = (s, code) => (estRtl(code)
+    ? s.replace(/[ً-ْٰـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    : s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’]/g, "'")
+  ).replace(/[؟?!¡¿.,،؛;:"«»()？，。！]/g, " ").replace(/\s+/g, " ").trim();
+  const index = {};
+  function construireIndex() {
+    CODES.forEach((l) => {
+      index[l] = new Map();
+      MOTS.forEach((m) => {
+        if (!m[l]) return;
+        const sans = m[l].replace(/\([^)]*\)/g, "");
+        [m[l], sans].concat(sans.split("/")).forEach((v) => { const k = simplifier(v, l); if (k && !index[l].has(k)) index[l].set(k, m); });
+      });
+    });
+  }
+  function horsLigne(txt) {
+    const exact = index[trDe].get(simplifier(txt, trDe));
+    if (exact) return exact[trVers] ? { texte: exact[trVers] + (pron(exact, trVers) ? "\n(" + pron(exact, trVers) + ")" : ""), exact: true } : null;
+    const trouves = [], inconnus = [];
+    simplifier(txt, trDe).split(" ").forEach((w) => { const m = index[trDe].get(w); if (m && m[trVers]) trouves.push(w + " → " + m[trVers]); else inconnus.push(w); });
+    return trouves.length ? { texte: trouves.join("\n"), exact: false, inconnus } : null;
+  }
+  async function enLigne(txt) {
+    const ctrl = new AbortController(), minuteur = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const r = await fetch(CFG.TRANSLATE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal, body: JSON.stringify({ texte: txt, de: trDe, vers: trVers }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.traduction) throw new Error(j.erreur || "erreur");
+      return j.traduction;
+    } finally { clearTimeout(minuteur); }
+  }
+  async function traduire() {
+    const txt = ($("src").value || "").trim(); dernierTexte = $("src").value; if (!txt) return;
+    const off = horsLigne(txt);
+    if (off && off.exact) { sortie = { texte: off.texte, code: trVers, badge: t("sourceDico"), vide: false }; return afficher(); }
+    if (CFG.TRANSLATE_URL && navigator.onLine) {
+      sortie = { texte: t("traductionEnCours"), vide: true, badge: "" }; afficher(); $("go").disabled = true;
+      try {
+        const r = await enLigne(txt);
+        const prudence = ["has", "ff", "wo", "snk"].includes(trVers);
+        sortie = { texte: r, code: trVers, badge: prudence ? t("sourceIAPrudence") : t("sourceIA"), vide: false }; return afficher();
+      } catch (e) { /* on continue avec le dictionnaire */ }
+    }
+    if (off) sortie = { texte: off.texte, code: "fr", vide: false, badge: t("motsTrouves") + " " + (off.inconnus.length ? t("inconnus", { m: off.inconnus.join(", ") }) + " " : "") + t("connectez") };
+    else sortie = { texte: navigator.onLine && CFG.TRANSLATE_URL ? t("echec") : t("pasDansDico"), vide: true, badge: "" };
+    afficher();
+  }
+
+  /* ================= 7. AFFICHER ET RÉAGIR AUX CLICS ================= */
+  function afficher() {
+    LANGUE_UI = profil.langue || choixUI;
+    document.documentElement.lang = LANGUE_UI;
+    document.documentElement.dir = LANGUE_UI === "ar" ? "rtl" : "ltr";
+    if (!profil.langue) vue = "bienvenue";
+    const ecrans = { bienvenue: ecranBienvenue, accueil: ecranAccueil, route: ecranRoute, quiz: ecranQuiz, resultat: ecranResultat, attestation: ecranAttestation, biblio: ecranBiblio, parcours: ecranParcours, traduire: ecranTraduire };
+    $("app").innerHTML = ecrans[vue]();
+    // La barre du bas : visible partout sauf pendant le quiz et à la bienvenue
+    $("nav").classList.toggle("hide", ["bienvenue", "quiz"].includes(vue));
+    ["accueil", "traduire", "parcours"].forEach((v) => {
+      $("nav-l-" + v).textContent = t(v === "accueil" ? "navApprendre" : v === "traduire" ? "navTraduire" : "navParcours");
+      const actif = v === vue || (v === "accueil" && ["route", "resultat", "attestation", "biblio"].includes(vue));
+      if (actif) $("nav-" + v).setAttribute("aria-current", "page"); else $("nav-" + v).removeAttribute("aria-current");
+    });
+    if (vue === "traduire") {
+      $("trDe").onchange = () => { trDe = $("trDe").value; if (trDe === trVers) trVers = CODES.find((c) => c !== trDe); dernierTexte = $("src").value; afficher(); };
+      $("trVers").onchange = () => { trVers = $("trVers").value; if (trDe === trVers) trDe = CODES.find((c) => c !== trVers); dernierTexte = $("src").value; afficher(); };
+    }
+    window.scrollTo(0, 0);
+  }
+
+  async function partager(texte, fichier) {
+    try {
+      if (fichier && navigator.canShare && navigator.canShare({ files: [fichier] })) return await navigator.share({ files: [fichier], text: texte });
+      if (navigator.share) return await navigator.share({ text: texte });
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    window.open("https://wa.me/?text=" + encodeURIComponent(texte), "_blank");
+  }
+
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-act]"); if (!b) return;
+    const act = b.dataset.act;
+    if (act === "choixUI") { choixUI = b.dataset.c; LANGUE_UI = choixUI; const p = $("prenom").value; profil.prenom = p; afficher(); return; }
+    if (act === "commencer") { profil.prenom = $("prenom").value.trim(); profil.langue = choixUI; if (profil.apprend === profil.langue) profil.apprend = null; sauver(); vue = "accueil"; afficher(); return; }
+    if (act === "nav") { vue = b.dataset.v; confirmerEffacement = false; afficher(); return; }
+    if (act === "apprendre" || act === "route") { profil.apprend = b.dataset.c; sauver(); vue = "route"; afficher(); return; }
+    if (act === "mode") { mode = b.dataset.m; afficher(); return; }
+    if (act === "jouer") { const n = NIVEAUX.find((x) => x.niveau === +b.dataset.n); demarrer(profil.apprend, n, motsDuNiveau(n, profil.apprend), false); return; }
+    if (act === "revoir") { const a = profil.apprend, l = MOTS.filter((m) => erreurs(a).includes(m.id) && utilisable(m, a)); if (l.length) demarrer(a, null, l.slice(0, REGLES.questions), true); return; }
+    if (act === "repondre") { repondre(+b.dataset.o); return; }
+    if (act === "suivant") { suivant(); return; }
+    if (act === "dire") { parler(b.dataset.t, b.dataset.l); return; }
+    if (act === "partager") { partager(t("partageTexte", { note: R.note, langue: nomL(R.a) })); return; }
+    if (act === "attest") { attestation = profil.attestations.find((x) => x.apprend === profil.apprend && x.parle === parle() && x.etape === +b.dataset.e); if (attestation) { retourAttest = vue; vue = "attestation"; afficher(); } return; }
+    if (act === "voirAttest") { attestation = profil.attestations[+b.dataset.i]; retourAttest = vue; vue = "attestation"; afficher(); return; }
+    if (act === "fermerAttest") { vue = retourAttest; afficher(); return; }
+    if (act === "partagerAttest") {
+      const e = ETAPES.find((s) => s.num === attestation.etape);
+      dessinerAttestation(attestation).toBlob((blob) => partager(t("attestPrete", { ville: ville(e) }) + " · Lawh", blob ? new File([blob], "lawh-attestation.png", { type: "image/png" }) : null));
+      return;
+    }
+    if (act === "biblio") { if (routeFinie(profil.apprend)) { vue = "biblio"; afficher(); } return; }
+    if (act === "changerUI") { profil.langue = b.dataset.c; if (profil.apprend === profil.langue) profil.apprend = null; trDe = trVers = null; sauver(); afficher(); return; }
+    if (act === "sauverPrenom") { profil.prenom = $("prenom2").value.trim(); sauver(); b.textContent = t("enregistre"); return; }
+    if (act === "effacer") {
+      if (!confirmerEffacement) { confirmerEffacement = true; afficher(); return; }
+      const langue = profil.langue, prenom = profil.prenom;
+      profil = Object.assign({}, PROFIL_VIDE, { langue, prenom, serie: { n: 0, dernier: null }, jour: { date: null, fait: 0 }, attestations: [], erreurs: {} });
+      notes = {}; confirmerEffacement = false; sauver(); vue = "accueil"; afficher(); return;
+    }
+    if (act === "inverser") { [trDe, trVers] = [trVers, trDe]; dernierTexte = sortie.vide ? $("src").value : sortie.texte.split("\n")[0]; sortie = { texte: "", vide: true, badge: "" }; afficher(); return; }
+    if (act === "exemple") { $("src").value = b.textContent; traduire(); return; }
+    if (act === "traduire") { traduire(); return; }
+    if (act === "copier") { if (!sortie.vide) navigator.clipboard.writeText(sortie.texte).then(() => { b.textContent = t("copie"); }).catch(() => {}); return; }
+    if (act === "ecouterTrad") { if (!sortie.vide) parler(sortie.texte.split("\n")[0], trVers); return; }
+  });
+
+  window.addEventListener("online", () => { if (vue === "traduire") afficher(); });
+  window.addEventListener("offline", () => { if (vue === "traduire") afficher(); });
+
+  /* ================= 8. DÉMARRAGE ================= */
+  LANGUE_UI = profil.langue || "fr";
+  chargerContenu()
+    .then((c) => {
+      MOTS = c.mots; NIVEAUX = c.niveaux; construireIndex();
+      if (profil.apprend && !LANGUES[profil.apprend]) profil.apprend = null;
+      vue = profil.langue ? "accueil" : "bienvenue";
+      afficher();
+    })
+    .catch(() => { $("app").innerHTML = `<p class="err">${esc(t("erreurChargement"))}</p>`; });
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+})();

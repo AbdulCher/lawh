@@ -1,0 +1,26 @@
+LAWH — Application pour apprendre les langues de la Mauritanie et du monde
+=============================================================================================
+
+Ce dossier EST l'application.
+
+LE CONTENU (les mots, les niveaux)
+  contenu/mots.csv     -> une ligne par mot, une colonne par langue (fr, ar, has, en, es)
+  contenu/niveaux.csv  -> les titres des niveaux, le nombre de questions, le seuil de réussite
+  Ces deux fichiers viennent de la feuille de calcul « Lawh — Contenu en 5 langues ».
+  Pour mettre à jour : dans la feuille, téléchargez chaque onglet en CSV,
+  renommez-les mots.csv et niveaux.csv, et remplacez ceux du dossier « contenu ».
+
+LE CODE
+  index.html   -> la page
+  style.css    -> l'apparence
+  i18n.js      -> les textes de l'interface en français, arabe, anglais et espagnol
+  contenu.js   -> les langues (LANGUES), les 4 étapes de la caravane (ETAPES),
+                  les règles du jeu (REGLES : 10 questions, moyenne 12/20...) et la lecture des CSV
+  app.js       -> tous les écrans : bienvenue, accueil, route, quiz, résultat,
+                  attestation, bibliothèque, traducteur, mon parcours
+  config.js    -> l'adresse du serveur de traduction
+  sw.js        -> le fonctionnement sans internet.
+                  Après une modification du CODE, changez VERSION ("lawh-v3" -> "lawh-v4"...).
+                  Pas besoin pour une modification du contenu.
+
+Le dossier « serveur-traduction » (à côté) contient le petit serveur pour la traduction par IA.

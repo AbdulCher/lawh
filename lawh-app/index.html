@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2d6b">
+<meta name="description" content="Apprendre les langues, mot après mot. Gratuit et hors connexion.">
+<title>Lawh — Apprendre les langues</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Tout l'écran est dessiné par app.js dans cette zone -->
+  <div id="app"><p class="chargement">…</p></div>
+
+  <!-- Barre du bas : les trois parties de l'application -->
+  <nav id="nav" class="nav hide" aria-label="Menu principal">
+    <button data-act="nav" data-v="accueil" id="nav-accueil">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg>
+      <span id="nav-l-accueil"></span>
+    </button>
+    <button data-act="nav" data-v="traduire" id="nav-traduire">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M8 7v10M16 7l-4 10M20 17h-8"/></svg>
+      <span id="nav-l-traduire"></span>
+    </button>
+    <button data-act="nav" data-v="parcours" id="nav-parcours">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/></svg>
+      <span id="nav-l-parcours"></span>
+    </button>
+  </nav>
+
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="contenu.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

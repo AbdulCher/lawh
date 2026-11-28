@@ -1,0 +1,13 @@
+# Secrets : ne jamais publier
+*.keystore
+signing-key-info.txt
+.env
+
+# Fichiers Android générés par PWABuilder
+*.aab
+*.apk
+
+# Fichiers du système
+.DS_Store
+Thumbs.db
+node_modules/
