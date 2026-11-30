@@ -214,6 +214,10 @@
   let mode = "comprendre";
   let Q = null;          // la partie en cours (quiz)
   let R = null;          // le dernier résultat
+  let avance = null;     // un niveau vient d'être réussi : le véhicule doit avancer sur la route { a, de }
+  let V = null;          // le voyage vers l'étape suivante : { a, de (étape finie), vers (étape suivante ou null = bibliothèque) }
+  const reduit = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const vibrer = (motif) => { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) {} };
   let choixUI = profil.langue || "fr";
 
   // --- 6.1 Bienvenue : « Quelle langue parlez-vous ? » ---
@@ -363,6 +367,107 @@
           ${fini ? `<button class="btn gold" data-act="biblio">${esc(t("entrer"))}</button>` : ""}
         </section>
       </div>`;
+  }
+
+  // --- 6.3 ter Le véhicule avance sur la route (après la première réussite d'un niveau) ---
+  let finirAnimation = null;   // pour passer l'animation en touchant l'écran
+  function animerRoute() {
+    const A = avance; avance = null;
+    const actuel = document.querySelector(".noeud.actuel"); if (!actuel) return;
+    actuel.scrollIntoView({ block: "center" });
+    if (reduit()) return;
+    const depart = A.de != null && document.querySelector(`.noeud[data-n="${A.de}"]`);
+    // Nouvelle étape (le niveau précédent est dans un autre chemin) : le nouveau rond s'ouvre simplement
+    if (!depart || depart.parentElement !== actuel.parentElement) { actuel.classList.add("ouverture"); vibrer(30); return; }
+    const boite = actuel.parentElement, veh = boite.querySelector(".vehicule");
+    const centre = (el) => ({ x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 });
+    const p0 = centre(depart), p3 = centre(actuel), ym = (p0.y + p3.y) / 2;
+    // La même courbe que le chemin en pointillés (courbe de Bézier)
+    const point = (u) => { const v = 1 - u;
+      return { x: v * v * v * p0.x + 3 * v * v * u * p0.x + 3 * v * u * u * p3.x + u * u * u * p3.x,
+               y: v * v * v * p0.y + 3 * v * v * u * ym + 3 * v * u * u * ym + u * u * u * p3.y }; };
+    // Une trace dorée qui se dessine derrière le véhicule
+    const svg = boite.parentElement.querySelector("svg.trace"), k = 390 / boite.offsetWidth;
+    const trace = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    trace.setAttribute("d", `M${p0.x * k} ${p0.y} C ${p0.x * k} ${ym}, ${p3.x * k} ${ym}, ${p3.x * k} ${p3.y}`);
+    trace.setAttribute("fill", "none"); trace.setAttribute("stroke", "#f2b705"); trace.setAttribute("stroke-width", "6"); trace.setAttribute("stroke-linecap", "round");
+    svg.appendChild(trace);
+    const long = trace.getTotalLength(); trace.style.strokeDasharray = long; trace.style.strokeDashoffset = long;
+    // Le véhicule qui voyage (le vrai reste caché jusqu'à l'arrivée)
+    const voy = document.createElement("span");
+    voy.className = "voyageur"; voy.innerHTML = vehicule(A.a);
+    if (p3.x < p0.x) voy.classList.add("gauche");
+    boite.appendChild(voy); if (veh) veh.style.opacity = "0";
+    actuel.classList.add("attente"); depart.classList.add("fini-pop");
+    const DUREE = 1700, ATTENTE = 450;
+    let debut = null, fini = false;
+    const placer = (u) => { const q = point(u); voy.style.left = q.x + "px"; voy.style.top = q.y + "px";
+      voy.style.setProperty("--penche", (Math.sin(u * Math.PI * 6) * 6).toFixed(1) + "deg"); trace.style.strokeDashoffset = long * (1 - u); };
+    placer(0);
+    const arriver = () => {
+      if (fini) return; fini = true; finirAnimation = null;
+      placer(1); voy.remove(); if (veh) { veh.style.opacity = ""; veh.classList.add("arrive"); }
+      actuel.classList.remove("attente"); actuel.classList.add("ouverture"); vibrer(40);
+    };
+    const pas = (temps) => {
+      if (fini) return;
+      if (debut === null) debut = temps + ATTENTE;
+      const u = Math.min(1, Math.max(0, (temps - debut) / DUREE)), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      placer(e);
+      if (u < 1) requestAnimationFrame(pas); else arriver();
+    };
+    finirAnimation = arriver;
+    requestAnimationFrame(pas);
+  }
+
+  // --- 6.3 quater Le voyage vers l'étape suivante : un écran animé de quelques secondes ---
+  // Un décor par route. Chaque couche est un dessin répété deux fois, qui glisse puis s'arrête à l'arrivée.
+  const DECORS = {
+    mauritanie: { ciel: "#f4b860,#fbe3b4", soleil: "#fff1c9", loin: ["#e0a55a", "M0 80 Q50 45 100 70 T200 62 T300 74 T400 80 V120 H0Z"], pres: ["#c98a3d", "M0 70 Q70 30 140 62 T280 58 T400 70 V120 H0Z"] },
+    soie: { ciel: "#e9c98f,#fbeccd", soleil: "#fff6dc", loin: ["#8c7b6e", "M0 100 L50 45 L95 85 L160 25 L230 90 L290 40 L350 88 L400 100 V120 H0Z", "#fff", "M160 25 L148 42 L172 42Z M50 45 L42 56 L58 56Z M290 40 L280 53 L300 53Z"], pres: ["#d6a764", "M0 75 Q80 40 160 70 T320 66 T400 75 V120 H0Z"] },
+    fleuve: { ciel: "#8fcbe3,#e4f3ef", soleil: "#fff8d8", loin: ["#5e9e5a", "M0 70 Q40 55 80 66 T160 62 T240 68 T320 60 T400 70 V120 H0Z", "#3f7a3e", "M60 66 v-26 M60 40 q-12 -2 -18 6 M60 40 q12 -2 18 6 M60 40 q-4 -10 -14 -12 M60 40 q4 -10 14 -12 M260 66 v-30 M260 36 q-12 -2 -18 6 M260 36 q12 -2 18 6 M260 36 q-4 -10 -14 -12 M260 36 q4 -10 14 -12"], pres: ["#3a7fb0", "M0 40 H400 V120 H0Z", "#ffffff99", "M20 70 q15 -6 30 0 M120 90 q15 -6 30 0 M220 64 q15 -6 30 0 M320 86 q15 -6 30 0"] },
+    avion: { ciel: "#5ea9dc,#cfe9f7", soleil: "#fff6cf", loin: ["#ffffffcc", "M30 60 a18 14 0 0 1 30 -8 a16 12 0 0 1 28 8 Z M230 40 a22 16 0 0 1 36 -8 a18 14 0 0 1 32 8 Z"], pres: ["#ffffff", "M0 120 V95 a30 22 0 0 1 50 -14 a34 26 0 0 1 60 6 a28 20 0 0 1 50 4 a36 26 0 0 1 64 -4 a30 22 0 0 1 56 6 a34 24 0 0 1 60 2 a30 22 0 0 1 60 0 V120Z"] },
+    mer: { ciel: "#86c7e6,#e3f3fa", soleil: "#fff6cf", loin: ["#6b9a8a", "M0 78 Q60 62 120 74 T240 70 T400 78 V120 H0Z"], pres: ["#2b6f9e", "M0 50 Q25 40 50 50 T100 50 T150 50 T200 50 T250 50 T300 50 T350 50 T400 50 V120 H0Z", "#ffffff88", "M30 76 q12 -5 24 0 M130 96 q12 -5 24 0 M230 72 q12 -5 24 0 M330 92 q12 -5 24 0"] },
+  };
+  const decorDe = (a) => { const r = LANGUES[a].route, tr = route(a).transport;
+    return DECORS[r] ? r : tr === "avion" ? "avion" : tr === "bateau" ? "mer" : tr === "pirogue" ? "fleuve" : "mauritanie"; };
+  function couche(c, cls) {
+    const dessin = `<svg viewBox="0 0 400 120" preserveAspectRatio="none"><path d="${c[1]}" fill="${c[0]}"/>${c[2] ? `<path d="${c[3]}" fill="${/M\d+ \d+ [vq]/.test(c[3]) ? "none" : c[2]}" stroke="${c[2]}" stroke-width="3" stroke-linecap="round"/>` : ""}</svg>`;
+    return `<div class="couche ${cls}">${dessin}${dessin}</div>`;
+  }
+  function ecranVoyage() {
+    const d = DECORS[decorDe(V.a)], [c1, c2] = d.ciel.split(",");
+    const dest = V.vers, couleur = dest ? dest.couleur : "#7a4a1c";
+    const titre = dest ? ville(dest, V.a) : t("biblio");
+    const etoiles = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 11) % 100}%;animation-delay:${2.7 + (i % 5) * 0.12}s;background:${i % 3 ? "#f2b705" : "#fffaf0"}"></i>`).join("");
+    return `<div class="voyage decor-${decorDe(V.a)}" data-act="passerVoyage">
+        <div class="scene" style="background:linear-gradient(${c1},${c2})">
+          <span class="soleil" style="background:${d.soleil}"></span>
+          ${couche(d.loin, "loin")}${couche(d.pres, "pres")}
+          <span class="dest" style="background:${couleur};color:${dest ? dest.encre : "#fff"}">${dest ? symbole(dest, dest.encre) : ICONES.livre("#fff")}</span>
+          <span class="vehicule-scene">${vehicule(V.a)}</span>
+          <div class="pluie" aria-hidden="true">${etoiles}</div>
+          <small class="passer">${esc(t("toucherPasser"))}</small>
+        </div>
+        <div class="textes">
+          <small class="fait">${ICONES.ok}${esc(t("etapeFinie", { n: V.de.num }))}</small>
+          <h1>${esc(titre)}</h1>
+          <p>${esc(dest ? t("bienvenueEtape", { n: dest.num, theme: theme(dest) }) : t("arriveeBiblio"))}</p>
+          <button class="btn gold large" data-act="finVoyage">${esc(dest ? t("commencerEtape", { n: dest.num }) : t("entrer"))}</button>
+        </div>
+      </div>`;
+  }
+  function lancerVoyage() {
+    if (reduit()) return;
+    const minuteur = setTimeout(() => vibrer([60, 40, 90]), 2700);
+    finirAnimation = () => {
+      finirAnimation = null; clearTimeout(minuteur);
+      const scene = document.querySelector(".voyage"); if (!scene) return;
+      scene.getAnimations({ subtree: true }).forEach((x) => { try { x.finish(); } catch (e) {} });
+      scene.classList.add("termine");
+    };
+    // L'animation se termine seule après 3,5 secondes
+    setTimeout(() => { if (finirAnimation && vue === "voyage") { finirAnimation = null; const s = document.querySelector(".voyage"); if (s) s.classList.add("termine"); } }, 3600);
   }
 
   // --- 6.3 bis Découvrir les mots d'un niveau, avant les exercices ---
@@ -633,7 +738,9 @@
       vue = "resultat"; afficher(); return;
     }
     const note = Q.bonnes * REGLES.pointsParBonne;
-    const avant = jouables(Q.a);
+    const avant = jouables(Q.a), dejaReussi = reussi(Q.a, Q.n);
+    // Première réussite de ce niveau : le véhicule avancera sur la route
+    avance = !dejaReussi && note >= REGLES.moyenne ? { a: Q.a, de: Q.n.niveau } : null;
     const res = enregistrerPartie(Q.a, Q.n, note);
     R = Object.assign({ a: Q.a, n: Q.n, note, bonnes: Q.bonnes, suivantNiv: avant[avant.indexOf(Q.n) + 1] || null }, res);
     vue = "resultat"; afficher();
@@ -653,9 +760,11 @@
     const suiv = R.suivantNiv, eSuiv = suiv && ETAPES.find((x) => x.num === suiv.etape);
     let principal;
     if (!ok) principal = `<button class="btn gold large" data-act="jouer" data-n="${R.n.niveau}">${esc(t("reessayer"))}</button>`;
-    else if (!suiv) principal = routeFinie(R.a) ? `<button class="btn gold large" data-act="biblio">${esc(t("entrer"))}</button>` : `<button class="btn gold large" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button>`;
-    else if (eSuiv.num !== e.num) principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("continuerVers", { ville: ville(eSuiv, R.a) }))}</button>`;
-    else principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("niveauSuivant"))}</button>`;
+    // Étape terminée pour la première fois : le voyage vers la ville suivante (ou la bibliothèque)
+    else if (!suiv) principal = routeFinie(R.a) ? `<button class="btn gold large" data-act="${R.nouvelle ? "voyage" : "biblio"}">${esc(t("entrer"))}</button>` : `<button class="btn gold large" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button>`;
+    else if (eSuiv.num !== e.num) principal = `<button class="btn gold large" data-act="${R.nouvelle ? "voyage" : "jouer"}" data-n="${suiv.niveau}">${esc(t("continuerVers", { ville: ville(eSuiv, R.a) }))}</button>`;
+    // Niveau réussi pour la première fois : on retourne voir le véhicule avancer sur la route
+    else principal = `<button class="btn gold large" data-act="${avance ? "route" : "jouer"}" data-c="${R.a}" data-n="${suiv.niveau}">${esc(t("niveauSuivant"))}</button>`;
     const nbRev = aRevoir(R.a).length;
     return `<div class="res-haut" style="background:${e.couleur};color:${e.encre}">
         ${ok ? `<svg class="confetti" aria-hidden="true" viewBox="0 0 390 300" preserveAspectRatio="none"><rect x="40" y="40" width="10" height="5" rx="2" fill="#f2b705"/><rect x="320" y="60" width="10" height="5" rx="2" fill="#fffaf0"/><circle cx="80" cy="150" r="4" fill="#fffaf0"/><circle cx="300" cy="170" r="5" fill="#f2b705"/><rect x="345" y="130" width="10" height="5" rx="2" fill="#f2b705"/><rect x="25" y="205" width="10" height="5" rx="2" fill="#fffaf0"/></svg>` : ""}
@@ -946,13 +1055,13 @@
     document.documentElement.lang = LANGUE_UI;
     document.documentElement.dir = LANGUE_UI === "ar" ? "rtl" : "ltr";
     if (!profil.langue) vue = "bienvenue";
-    const ecrans = { bienvenue: ecranBienvenue, accueil: ecranAccueil, route: ecranRoute, decouverte: ecranDecouverte, quiz: ecranQuiz, resultat: ecranResultat, attestation: ecranAttestation, biblio: ecranBiblio, parcours: ecranParcours, traduire: ecranTraduire };
+    const ecrans = { bienvenue: ecranBienvenue, accueil: ecranAccueil, route: ecranRoute, voyage: ecranVoyage, decouverte: ecranDecouverte, quiz: ecranQuiz, resultat: ecranResultat, attestation: ecranAttestation, biblio: ecranBiblio, parcours: ecranParcours, traduire: ecranTraduire };
     $("app").innerHTML = ecrans[vue]();
     // La barre du bas : visible partout sauf pendant le quiz et à la bienvenue
-    $("nav").classList.toggle("hide", ["bienvenue", "decouverte", "quiz"].includes(vue));
+    $("nav").classList.toggle("hide", ["bienvenue", "decouverte", "quiz", "voyage"].includes(vue));
     ["accueil", "traduire", "parcours"].forEach((v) => {
       $("nav-l-" + v).textContent = t(v === "accueil" ? "navApprendre" : v === "traduire" ? "navTraduire" : "navParcours");
-      const actif = v === vue || (v === "accueil" && ["route", "resultat", "attestation", "biblio"].includes(vue));
+      const actif = v === vue || (v === "accueil" && ["route", "resultat", "attestation", "biblio", "voyage"].includes(vue));
       if (actif) $("nav-" + v).setAttribute("aria-current", "page"); else $("nav-" + v).removeAttribute("aria-current");
     });
     if (vue === "traduire") {
@@ -960,6 +1069,10 @@
       $("trVers").onchange = () => { trVers = $("trVers").value; if (trDe === trVers) trDe = CODES.find((c) => c !== trVers); dernierTexte = $("src").value; afficher(); };
     }
     if (!garderPosition) window.scrollTo(0, 0);
+    finirAnimation = null;
+    // Les animations de récompense
+    if (vue === "route" && avance && avance.a === profil.apprend) animerRoute(); else if (vue === "route") avance = null;
+    if (vue === "voyage") lancerVoyage();
     // Exercice « écouter » : on fait entendre le mot dès que la question s'affiche
     if (vue === "quiz" && !garderPosition) { const q = Q.questions[Q.i]; if (q.type === "ecoute" && !q.fini) setTimeout(() => parler(q.m[Q.a], Q.a), 300); }
   }
@@ -973,8 +1086,18 @@
   }
 
   document.addEventListener("click", (ev) => {
+    // Pendant une animation, un toucher la termine tout de suite.
+    // Sur l'écran de voyage, ce toucher sert seulement à passer ; sur la route, l'action du bouton se fait aussi.
+    if (finirAnimation && !ev.target.closest("[data-act=finVoyage]")) { const voyage = vue === "voyage"; finirAnimation(); if (voyage) return; }
     const b = ev.target.closest("[data-act]"); if (!b) return;
     const act = b.dataset.act;
+    if (act === "passerVoyage") return;
+    if (act === "voyage") {
+      const e = ETAPES.find((x) => x.num === R.n.etape), suiv = R.suivantNiv;
+      V = { a: R.a, de: e, vers: suiv ? ETAPES.find((x) => x.num === suiv.etape) : null };
+      vue = "voyage"; afficher(); return;
+    }
+    if (act === "finVoyage") { if (V.vers) { profil.apprend = V.a; vue = "route"; } else vue = "biblio"; afficher(); return; }
     if (act === "choixUI") { choixUI = b.dataset.c; LANGUE_UI = choixUI; const p = $("prenom").value; profil.prenom = p; afficher(); return; }
     if (act === "commencer") { profil.prenom = $("prenom").value.trim(); profil.langue = choixUI; if (profil.apprend === profil.langue) profil.apprend = null; sauver(); vue = "accueil"; afficher(); return; }
     if (act === "nav") { vue = b.dataset.v; confirmerEffacement = false; afficher(); return; }

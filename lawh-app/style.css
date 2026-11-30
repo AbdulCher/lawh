@@ -245,3 +245,53 @@ textarea{width:100%;min-height:120px;border-radius:16px;border:1.5px solid var(-
 .revision .legende i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .revision .maitrise{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#2e7d4f}
 .revision .maitrise svg{width:16px;height:16px}
+
+/* --- Le véhicule avance sur la route --- */
+.voyageur{position:absolute;pointer-events:none;z-index:3;transform:translate(-50%,-78%) rotate(var(--penche,0deg));filter:drop-shadow(0 4px 3px #0003)}
+.voyageur.gauche svg{transform:scaleX(-1)}
+.noeud.attente{transform:scale(.7);opacity:.6}
+@media(prefers-reduced-motion:no-preference){
+  .noeud.fini-pop{animation:pop .5s ease-out}
+  .noeud.ouverture{animation:ouvre .7s cubic-bezier(.3,1.6,.5,1)}
+  .vehicule.arrive{animation:saut .5s ease-out}
+}
+@keyframes pop{50%{transform:scale(1.18)}}
+@keyframes ouvre{from{transform:scale(.6);opacity:.5}to{transform:none;opacity:1}}
+@keyframes saut{40%{transform:translateY(-14px)}}
+
+/* --- L'écran de voyage vers l'étape suivante --- */
+.voyage{min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);cursor:pointer}
+.voyage .scene{position:relative;height:58dvh;min-height:300px;overflow:hidden;direction:ltr}
+.voyage .soleil{position:absolute;top:12%;right:16%;width:70px;height:70px;border-radius:50%;box-shadow:0 0 40px 10px #ffffff66;animation:monte 3.2s ease-out both}
+.voyage .couche{position:absolute;left:0;width:200%;display:flex;animation:defile 3.2s cubic-bezier(.2,.6,.3,1) both}
+.voyage .couche svg{width:50%;height:100%;display:block}
+.voyage .loin{bottom:14%;height:40%}
+.voyage .pres{bottom:0;height:34%}
+.voyage .loin{--fin:-25%}.voyage .pres{--fin:-50%}
+.voyage .vehicule-scene{position:absolute;bottom:22%;left:0;animation:avance 3.2s cubic-bezier(.2,.6,.3,1) both}
+.voyage .vehicule-scene svg{width:110px;height:auto;display:block;animation:balance .5s ease-in-out 6 alternate}
+.voyage .dest{position:absolute;bottom:20%;right:7%;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;border:5px solid #fffaf0;box-shadow:0 8px 18px -6px #0007;animation:arrive-dest 3.2s cubic-bezier(.2,.6,.3,1) both}
+.voyage .dest svg{width:42px;height:42px}
+.decor-avion .vehicule-scene{bottom:46%;animation-name:vole}
+.decor-avion .loin{top:8%;bottom:auto;height:40%}
+.decor-fleuve .vehicule-scene,.decor-mer .vehicule-scene{bottom:14%}
+.decor-fleuve .dest,.decor-mer .dest{bottom:30%}
+.voyage .pluie i{position:absolute;top:-12px;width:9px;height:9px;border-radius:2px;opacity:0;animation:pluie 1.6s ease-in both}
+.voyage .passer{position:absolute;top:calc(10px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#2a1708;opacity:.7;font-size:12px;animation:efface .4s 3s both}
+.voyage .textes{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px 20px calc(20px + env(safe-area-inset-bottom));text-align:center}
+.voyage .fait{display:inline-flex;align-items:center;gap:6px;background:#2e7d4f;color:#fff;border-radius:99px;padding:5px 12px;font-weight:700;animation:apparait .5s .3s both}
+.voyage h1{margin:4px 0 0;font-size:34px;line-height:1.1;animation:titre .7s 2.6s cubic-bezier(.3,1.6,.5,1) both}
+.voyage p{margin:0;color:var(--mute);animation:apparait .5s 2.9s both}
+.voyage .btn{width:100%;margin-top:8px;animation:apparait .5s 3.2s both}
+.voyage.termine .passer{display:none}
+@keyframes defile{from{transform:translateX(0)}to{transform:translateX(var(--fin))}}
+@keyframes avance{from{transform:translateX(-120px)}to{transform:translateX(calc(93vw - 84px - 7vw - 120px))}}
+@keyframes vole{0%{transform:translate(-120px,-30px) rotate(-6deg)}70%{transform:translate(calc(60vw - 120px),0) rotate(0)}100%{transform:translate(calc(93vw - 84px - 7vw - 120px),60px) rotate(6deg)}}
+@keyframes arrive-dest{from{transform:translateX(70vw) scale(.6)}to{transform:none}}
+@keyframes monte{from{transform:translateY(40px);opacity:.4}}
+@keyframes balance{to{transform:translateY(-5px) rotate(2deg)}}
+@keyframes pluie{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(55dvh) rotate(300deg)}}
+@keyframes titre{from{transform:scale(.4);opacity:0}}
+@keyframes apparait{from{opacity:0;transform:translateY(10px)}}
+@keyframes efface{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.voyage *,.voyage{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
