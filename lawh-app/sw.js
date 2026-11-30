@@ -4,7 +4,7 @@
      les derniers mots ajoutés ; sans internet, on prend la copie en mémoire.
    Après une modification du CODE (app.js, style.css...), augmentez VERSION (v2 -> v3...).
    Pour une modification du CONTENU (mots.csv, niveaux.csv), ce n'est pas nécessaire. */
-const VERSION = "lawh-v4";
+const VERSION = "lawh-v6";
 const FILES = [
   "./", "index.html", "style.css", "app.js", "i18n.js", "contenu.js", "config.js", "manifest.webmanifest",
   "contenu/mots.csv", "contenu/niveaux.csv",

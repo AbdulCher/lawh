@@ -32,7 +32,11 @@
   const estRtl = (code) => LANGUES[code].dir === "rtl";
   const classeL = (code) => (estRtl(code) ? "ar" : code === "zh" ? "zh" : "");
   const pron = (m, code) => m[code + "_prononciation"] || "";
-  const ville = (e) => e.ville[LANGUE_UI] || e.ville.fr;
+  // La route d'une langue, et ce qui en dépend : la ville de chaque étape, le titre du voyage, le véhicule
+  const route = (a) => ROUTES[LANGUES[a].route];
+  const ville = (e, a = profil.apprend) => { const v = route(a).villes[e.num - 1]; return v[LANGUE_UI] || v.fr; };
+  const titreRoute = (a) => route(a).titre[LANGUE_UI] || route(a).titre.fr;
+  const vehicule = (a) => ICONES[route(a).transport];
   const theme = (e) => e.theme[LANGUE_UI] || e.theme.fr;
   const titreNiveau = (n) => n["titre_" + LANGUE_UI] || n.titre_fr;
 
@@ -98,6 +102,7 @@
     ["fr", "ar", "en", "es", "zh"].forEach((l) => { voix[l] = toutes.find((v) => v.lang.toLowerCase().startsWith(l)) || null; });
   }
   if (synth) { chargerVoix(); synth.onvoiceschanged = chargerVoix; }
+  // Le bouton haut-parleur est toujours proposé pour les langues qui ont une voix prévue
   const peutParler = (code) => !!(synth && LANGUES[code].voix);
   const CODE_VOIX = { fr: "fr-FR", ar: "ar-SA", en: "en-US", es: "es-ES", zh: "zh-CN" };
   function parler(texte, code) {
@@ -144,6 +149,9 @@
     porte: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h16M6 20v-8a6 6 0 0 1 12 0v8M10 20v-5a2 2 0 0 1 4 0v5"/></svg>`,
     palmier: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M12 21V10M12 10c-3-4-7-4-9-2M12 10c3-4 7-4 9-2M12 10c-1-4-4-6-7-6M12 10c1-4 4-6 7-6"/></svg>`,
     livre: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6zM12 6v14.5"/></svg>`,
+    pirogue: '<svg aria-hidden="true" width="62" height="48" viewBox="0 0 62 48"><path d="M4 30h54c-3 7-9 10-16 10H20C13 40 7 37 4 30z" fill="#7a4a1c"/><path d="M9 30l3-3h38l3 3" fill="#a0622a"/><circle cx="28" cy="13" r="4" fill="#7a4a1c"/><path d="M28 17v10M24 21h8M42 6l-9 30" stroke="#7a4a1c" stroke-width="2.6" stroke-linecap="round"/><path d="M2 45c6-3 10 3 16 0s10 3 16 0 10 3 16 0 8 2 10 1" stroke="#2b6cb0" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+    avion: '<svg aria-hidden="true" width="62" height="48" viewBox="0 0 62 48"><path d="M4 30l8-2 6 4 10-3-8-14 6-2 14 12 12-4c3-1 6 0 6 2s-2 3-5 4L15 38c-3 1-5 0-6-2z" fill="#1f2d6b"/><path d="M41 25l-4 1" stroke="#f2b705" stroke-width="2.4" stroke-linecap="round"/><path d="M6 44h18M30 44h8" stroke="#8fa3d8" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    bateau: '<svg aria-hidden="true" width="62" height="48" viewBox="0 0 62 48"><path d="M8 32h46l-6 9H14z" fill="#7a4a1c"/><path d="M30 4v27" stroke="#5a3a1a" stroke-width="2.6" stroke-linecap="round"/><path d="M32 6l16 22H32z" fill="#fffaf0" stroke="#5a3a1a" stroke-width="1.6" stroke-linejoin="round"/><path d="M28 10L16 28h12z" fill="#f2b705"/><path d="M2 45c6-3 10 3 16 0s10 3 16 0 10 3 16 0 8 2 10 1" stroke="#2b6cb0" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
     chameau: '<svg aria-hidden="true" width="62" height="48" viewBox="0 0 62 48"><path d="M8 30c0-8 6-12 12-12 3-6 9-6 12 0 4-4 10-2 11 3l6-9c2-3 6-2 6 1v4l-5 2-6 11c-1 3-3 4-6 4H14c-4 0-6-2-6-4z" fill="#7a4a1c"/><path d="M14 34v12M22 34v12M38 34v12M44 34v12" stroke="#7a4a1c" stroke-width="3.2" stroke-linecap="round"/><path d="M18 20c4-2 10-2 14 0" stroke="#f2b705" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'
   };
   const symbole = (e, couleur) => ICONES[e.symbole](couleur || (e.num === 1 ? "#8a5a12" : e.couleur));
@@ -198,7 +206,7 @@
         ${a ? `<button class="reprendre" data-act="route" data-c="${a}">
           <span class="rond" style="background:${e ? e.couleur : "var(--indigo)"};color:${e ? e.encre : "#fff"}">${e ? symbole(e, e.encre) : ICONES.etoile}</span>
           <span class="txt"><small style="color:var(--mute)">${esc(t("reprendre"))} · ${esc(nomL(a))}</small><br>
-          <b>${n ? esc(t("etapeNiveau", { e: e.num, ville: ville(e), n: jouables(a).indexOf(n) + 1 })) : esc(t("route"))}</b>
+          <b>${n ? esc(t("etapeNiveau", { e: e.num, ville: ville(e, a), n: jouables(a).indexOf(n) + 1 })) : esc(titreRoute(a))}</b>
           <span class="barre" style="display:block"><i style="width:${pourcentage(a)}%;background:${e ? e.couleur : "var(--gold)"}"></i></span></span>
         </button>` : ""}
         <section class="groupe nat">
@@ -233,7 +241,7 @@
       let rond, etiquette;
       if (n === actuel) {
         rond = `<button class="noeud actuel" data-act="jouer" data-n="${n.niveau}" style="left:${pc(x - 4)};top:${y - 4}px;border-color:${e.couleur};color:${e.couleur}" aria-label="${esc(titreNiveau(n))}">${rang}</button>
-                <span class="chameau" style="left:${pc(gauche ? x + 78 : Math.max(0, x - 64))};top:${y + 14}px">${ICONES.chameau}</span>`;
+                <span class="vehicule" style="left:${pc(gauche ? x + 78 : Math.max(0, x - 64))};top:${y + 14}px">${vehicule(a)}</span>`;
         etiquette = `<div class="etiquette${gauche ? " gauche" : ""}" style="${lab};top:${y - 2}px"><b>${esc(titreNiveau(n))}</b>
           <button class="btn gold" data-act="jouer" data-n="${n.niveau}" style="min-height:44px;margin-top:4px;padding:0 14px;font-size:14px">${esc(t("jouer"))}</button>
           ${note != null ? `<div class="note" style="color:${e.num === 1 ? "#8a5a12" : e.couleur}">${note}/20</div>` : ""}</div>`;
@@ -259,7 +267,7 @@
         : enCours ? `<span class="statut">${esc(t("enCours"))}</span>` : `<span style="display:grid">${ICONES.cadenas}</span>`;
       const html = `<section class="etape${!niv.length ? " vide" : (!finie && !enCours ? " verrou" : "")}" style="background:${e.couleur};color:${e.encre}">
           <span class="symb">${symbole(e)}</span>
-          <span class="txt"><b>${esc(t("etapeN", { n: e.num, ville: ville(e) }))}</b><small>${esc(theme(e))}</small></span>${statut}
+          <span class="txt"><b>${esc(t("etapeN", { n: e.num, ville: ville(e, a) }))}</b><small>${esc(theme(e))}</small></span>${statut}
         </section>${cheminEtape(a, e, rang)}`;
       rang += niv.length;
       return html;
@@ -268,7 +276,7 @@
     return `<header class="entete">
         <div class="ligne">
           <button class="icone" data-act="nav" data-v="accueil" aria-label="${esc(t("retour"))}">${ICONES.retour}</button>
-          <div class="titres"><div class="petit">${esc(nomL(parle()))} → ${esc(nomL(a))}</div><div class="grand">${esc(t("route"))}</div></div>
+          <div class="titres"><div class="petit">${esc(nomL(parle()))} → ${esc(nomL(a))}</div><div class="grand">${esc(titreRoute(a))}</div></div>
           <span class="pill or">${ICONES.etoile}${profil.points}</span>
         </div>
         <div class="objectif">${ICONES.flamme}<span>${esc(t("serieObjectif", { n: serie() }))}</span><span class="badge">${objectifFait() ? "1 / 1" : "0 / 1"}</span></div>
@@ -339,6 +347,7 @@
     const bravo = t("bravo");
     const msg = bon ? bravo[Math.floor(Math.random() * bravo.length)] : t("faux", { r: q.m[langR(Q.a)] });
     const dernier = Q.i + 1 >= Q.questions.length;
+    // Après la réponse : le haut-parleur pour écouter le mot dans la langue apprise
     $("fb").innerHTML = `<span style="color:${bon ? "var(--green)" : "var(--red)"}">${esc(msg)}</span>${boutonVoix(q.m[Q.a], Q.a)}<button class="btn gold" data-act="suivant" id="suivant">${esc(dernier ? t("voirNote") : t("suivant"))}</button>`;
     if (navigator.vibrate && !bon) navigator.vibrate(120);
     $("suivant").focus();
@@ -368,12 +377,12 @@
     let principal;
     if (!ok) principal = `<button class="btn gold large" data-act="jouer" data-n="${R.n.niveau}">${esc(t("reessayer"))}</button>`;
     else if (!suiv) principal = routeFinie(R.a) ? `<button class="btn gold large" data-act="biblio">${esc(t("entrer"))}</button>` : `<button class="btn gold large" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button>`;
-    else if (eSuiv.num !== e.num) principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("continuerVers", { ville: ville(eSuiv) }))}</button>`;
+    else if (eSuiv.num !== e.num) principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("continuerVers", { ville: ville(eSuiv, R.a) }))}</button>`;
     else principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("niveauSuivant"))}</button>`;
     const nbErr = erreurs(R.a).length;
     return `<div class="res-haut" style="background:${e.couleur};color:${e.encre}">
         ${ok ? `<svg class="confetti" aria-hidden="true" viewBox="0 0 390 300" preserveAspectRatio="none"><rect x="40" y="40" width="10" height="5" rx="2" fill="#f2b705"/><rect x="320" y="60" width="10" height="5" rx="2" fill="#fffaf0"/><circle cx="80" cy="150" r="4" fill="#fffaf0"/><circle cx="300" cy="170" r="5" fill="#f2b705"/><rect x="345" y="130" width="10" height="5" rx="2" fill="#f2b705"/><rect x="25" y="205" width="10" height="5" rx="2" fill="#fffaf0"/></svg>` : ""}
-        <div class="ligne"><span style="font-size:13px;opacity:.85">${esc(t("etapeN", { n: e.num, ville: ville(e) }))} · ${esc(titreNiveau(R.n))}</span>
+        <div class="ligne"><span style="font-size:13px;opacity:.85">${esc(t("etapeN", { n: e.num, ville: ville(e, R.a) }))} · ${esc(titreNiveau(R.n))}</span>
           <button class="icone" style="background:#ffffff26;color:inherit" data-act="route" data-c="${R.a}" aria-label="${esc(t("retourRoute"))}">${ICONES.fermer}</button></div>
         <div class="centre">
           <div class="etoiles" aria-label="${k}/3">${"★".repeat(k)}<span class="vide">${"★".repeat(3 - k)}</span></div>
@@ -386,7 +395,7 @@
         <div class="stats"><div><b style="color:${e.num === 1 ? "#8a5a12" : e.couleur}">+${R.gain}</b><span>${esc(t("points"))}</span></div><div><b style="color:${e.num === 1 ? "#8a5a12" : e.couleur}">+${R.bonus}</b><span>${esc(t("bonusJour"))}</span></div><div><b>${profil.points}</b><span>${esc(t("total"))}</span></div></div>
         ${R.nouvelle ? `<button class="carte-attest" data-act="attest" data-e="${e.num}">
             <svg aria-hidden="true" width="52" height="60" viewBox="0 0 52 60"><rect x="2" y="2" width="48" height="40" rx="6" fill="${e.couleur}"/><rect x="8" y="9" width="36" height="4" rx="2" fill="#fffaf0"/><rect x="12" y="17" width="28" height="3" rx="1.5" fill="#fffaf0aa"/><rect x="12" y="24" width="22" height="3" rx="1.5" fill="#fffaf0aa"/><circle cx="26" cy="44" r="10" fill="#f2b705"/><path d="M20 52l-3 8 9-4 9 4-3-8" fill="#d9a441"/></svg>
-            <span style="flex:1"><small style="font-weight:600;color:var(--mute)">${esc(t("etapeFinie", { n: e.num }))}</small><br><b>${esc(t("attestPrete", { ville: ville(e) }))}</b><br><small style="color:var(--mute)">${esc(t("voirAttest"))} →</small></span>
+            <span style="flex:1"><small style="font-weight:600;color:var(--mute)">${esc(t("etapeFinie", { n: e.num }))}</small><br><b>${esc(t("attestPrete", { ville: ville(e, R.a) }))}</b><br><small style="color:var(--mute)">${esc(t("voirAttest"))} →</small></span>
           </button>` : ""}
         ${principal}
         <div class="deux">
@@ -412,7 +421,7 @@
     g.direction = LANGUE_UI === "ar" ? "rtl" : "ltr";
     g.fillStyle = "#1f2d6b"; g.font = police(54, true); g.fillText(t("attestTitre"), 600, 285);
     g.fillStyle = "#1a1d38"; g.font = police(76, true); g.fillText(profil.prenom || t("apprenant"), 600, 400);
-    g.fillStyle = "#3a3550"; g.font = police(38); g.fillText(t("attestCorps", { n: e.num, ville: ville(e) }), 600, 490);
+    g.fillStyle = "#3a3550"; g.font = police(38); g.fillText(t("attestCorps", { n: e.num, ville: ville(e, x.apprend) }), 600, 490);
     g.fillText(t("attestLangue", { langue: nomL(x.apprend) }), 600, 545);
     g.font = police(30); g.fillStyle = "#5f5a6e"; g.fillText(t("attestDate", { date: x.date.split("-").reverse().join("/") }), 600, 610);
     g.fillStyle = "#1f2d6b"; g.font = police(40, true); g.fillText("Lawh · اللَّوْح", 600, 720);
@@ -455,7 +464,7 @@
       <div class="corps">
         <div class="stats"><div><b>${profil.points}</b><span>${esc(t("statPoints"))}</span></div><div><b>${serie()}</b><span>${esc(t("statSerie"))}</span></div><div><b>${profil.attestations.length}</b><span>${esc(t("statAttest"))}</span></div></div>
         <section class="boite"><h2>${esc(t("mesAttest"))}</h2>
-          ${profil.attestations.length ? `<div class="liste-attest">${profil.attestations.map((x, i) => { const e = ETAPES.find((s) => s.num === x.etape); return `<button data-act="voirAttest" data-i="${i}"><span class="pastille" style="background:${e.couleur}"></span><span style="flex:1"><b>${esc(t("etapeN", { n: e.num, ville: ville(e) }))}</b><br><small>${esc(nomL(x.apprend))} · ${esc(x.date.split("-").reverse().join("/"))}</small></span></button>`; }).join("")}</div>` : `<p class="note-bas">${esc(t("aucuneAttest"))}</p>`}
+          ${profil.attestations.length ? `<div class="liste-attest">${profil.attestations.map((x, i) => { const e = ETAPES.find((s) => s.num === x.etape); return `<button data-act="voirAttest" data-i="${i}"><span class="pastille" style="background:${e.couleur}"></span><span style="flex:1"><b>${esc(t("etapeN", { n: e.num, ville: ville(e, x.apprend) }))}</b><br><small>${esc(nomL(x.apprend))} · ${esc(x.date.split("-").reverse().join("/"))}</small></span></button>`; }).join("")}</div>` : `<p class="note-bas">${esc(t("aucuneAttest"))}</p>`}
         </section>
         <section class="boite"><h2>${esc(t("langueApp"))}</h2>
           <div class="chips-ui">${LANGUES_INTERFACE.map((c) => `<button data-act="changerUI" data-c="${c}" aria-pressed="${profil.langue === c}"${c === "ar" ? ' class="ar"' : ""}>${noms[c]}</button>`).join("")}</div>
@@ -490,8 +499,119 @@
         <div class="out${sortie.vide ? " vide" : ""}${!sortie.vide && estRtl(sortie.code) ? " rtl" : ""} ${sortie.vide ? "" : classeL(sortie.code)}" id="out" aria-live="polite">${esc(sortie.vide ? (sortie.texte || t("traductionIci")) : sortie.texte)}</div>
         ${sortie.badge ? `<p class="note-bas">${esc(sortie.badge)}</p>` : ""}
         <p class="note-bas">${esc(t("noteTrad"))}</p>
+        ${zoneDocument()}
       </div>`;
   }
+
+  // --- 6.10 Traduire un document (PDF, photo ou fichier texte) ---
+  let doc = null;     // le document choisi : { nom, format, media, data, texte, apercu, pages }
+  let docEtat = { message: "", erreur: false, enCours: false };
+  let docSortie = ""; // la traduction reçue
+  function zoneDocument() {
+    return `<section class="boite">
+      <h2>${esc(t("docTitre"))}</h2>
+      <p class="note-bas">${esc(t("docLead", { max: REGLES.docPagesMax }))}</p>
+      <div class="deux">
+        <label class="btn ghost">${esc(t("docChoisir"))}<input type="file" id="docFichier" accept="application/pdf,image/*,.txt,text/plain" hidden></label>
+        <label class="btn ghost">${esc(t("docPhoto"))}<input type="file" id="docPhoto" accept="image/*" capture="environment" hidden></label>
+      </div>
+      ${doc ? `<div class="doc-choisi">
+          ${doc.apercu ? `<img src="${doc.apercu}" alt="">` : `<span class="doc-icone">${doc.format === "pdf" ? "PDF" : "TXT"}</span>`}
+          <span class="txt"><b>${esc(doc.nom)}</b>${doc.pages ? `<small>${esc(t("docPages", { n: doc.pages }))}</small>` : ""}</span>
+          <button class="btn ghost" data-act="docRetirer">${esc(t("docRetirer"))}</button>
+        </div>
+        <p class="note-bas">${esc(t("vers"))} : <b>${esc(nomL(trVers))}</b></p>
+        <button class="btn gold large" data-act="docTraduire"${docEtat.enCours ? " disabled" : ""}>${esc(t("docTraduire"))}</button>` : ""}
+      ${docEtat.message ? `<p class="${docEtat.erreur ? "err-doc" : "note-bas"}" aria-live="polite">${esc(docEtat.message)}</p>` : ""}
+      ${docSortie ? `<div class="out ${estRtl(trVers) ? "rtl " : ""}${classeL(trVers)}">${esc(docSortie)}</div>
+        <p class="note-bas">${esc(t("docAvert"))}</p>
+        <div class="deux"><button class="btn ghost" data-act="docCopier">${esc(t("copier"))}</button><button class="btn ghost" data-act="docTelecharger">${esc(t("docTelecharger"))}</button></div>
+        <button class="btn wa" data-act="docPartager">${ICONES.partage}${esc(t("partager"))}</button>` : ""}
+    </section>`;
+  }
+
+  // Lire un fichier sous forme de « data URL » (texte qui contient le fichier en base64)
+  const lireDataURL = (f) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); });
+
+  // Réduire une photo à 1568 pixels de côté au plus, en JPEG : plus rapide à envoyer, moins de données mobiles
+  async function compresserImage(f) {
+    const url = await lireDataURL(f);
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const r = Math.min(1, 1568 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  }
+
+  // Compter les pages d'un PDF : on cherche les mots « /Type /Page » dans le fichier (0 si on ne trouve pas)
+  function compterPages(octets) {
+    let s = "";
+    for (let i = 0; i < octets.length; i += 8192) s += String.fromCharCode.apply(null, octets.subarray(i, i + 8192));
+    return (s.match(/\/Type\s*\/Page(?!s)/g) || []).length;
+  }
+
+  // Préparer le document choisi par l'élève
+  async function choisirDocument(f) {
+    doc = null; docSortie = ""; docEtat = { message: "", erreur: false, enCours: false };
+    const nom = f.name || "photo.jpg";
+    try {
+      if (f.type.startsWith("image/")) {
+        const url = await compresserImage(f);
+        doc = { nom, format: "image", media: "image/jpeg", data: url.split(",")[1], apercu: url };
+      } else if (f.type === "application/pdf" || /\.pdf$/i.test(nom)) {
+        if (f.size > REGLES.docTailleMaxMo * 1024 * 1024) throw t("docTropGros", { max: REGLES.docTailleMaxMo });
+        const pages = compterPages(new Uint8Array(await f.arrayBuffer()));
+        if (pages > REGLES.docPagesMax) throw t("docTropPages", { n: pages, max: REGLES.docPagesMax });
+        doc = { nom, format: "pdf", media: "application/pdf", data: (await lireDataURL(f)).split(",")[1], pages };
+      } else if (f.type === "text/plain" || /\.txt$/i.test(nom)) {
+        doc = { nom, format: "texte", texte: (await f.text()).slice(0, REGLES.docTexteMax) };
+      } else {
+        throw /\.docx?$/i.test(nom) ? t("docWord") : t("docFormat");
+      }
+    } catch (e) {
+      docEtat = { message: typeof e === "string" ? e : t("docFormat"), erreur: true, enCours: false };
+    }
+    afficher(true);
+  }
+
+  // Le nombre de documents traduits aujourd'hui sur ce téléphone
+  const docsAujourdhui = () => { const q = lire("lawh-docs", {}); return q.date === aujourdhui() ? q.n : 0; };
+  const compterDocument = () => ecrire("lawh-docs", { date: aujourdhui(), n: docsAujourdhui() + 1 });
+  const messageDoc = (m) => { docEtat = { message: m, erreur: true, enCours: false }; afficher(true); };
+
+  // Envoyer le document au serveur de traduction
+  async function traduireDocument() {
+    if (!doc) return;
+    if (!CFG.TRANSLATE_URL) return messageDoc(t("docServeur"));
+    if (!navigator.onLine) return messageDoc(t("docInternet"));
+    if (docsAujourdhui() >= REGLES.docsParJour) return messageDoc(t("docQuota", { max: REGLES.docsParJour }));
+    docEtat = { message: t("docEnCours"), erreur: false, enCours: true }; docSortie = ""; afficher(true);
+    const ctrl = new AbortController(), minuteur = setTimeout(() => ctrl.abort(), 120000);
+    try {
+      const corps = { type: "document", format: doc.format, vers: trVers };
+      if (doc.format === "texte") corps.texte = doc.texte; else { corps.media = doc.media; corps.data = doc.data; }
+      const r = await fetch(CFG.TRANSLATE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal, body: JSON.stringify(corps) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.traduction) throw new Error(j.erreur || "erreur");
+      compterDocument();
+      if (j.traduction.trim() === "AUCUN_TEXTE") docEtat = { message: t("docAucunTexte"), erreur: true, enCours: false };
+      else { docSortie = j.traduction; docEtat = { message: "", erreur: false, enCours: false }; }
+    } catch (e) {
+      docEtat = { message: t("echec"), erreur: true, enCours: false };
+    } finally { clearTimeout(minuteur); }
+    afficher(true);
+  }
+
+  // Télécharger la traduction dans un fichier .txt
+  function telechargerTexte(texte, nomFichier) {
+    const url = URL.createObjectURL(new Blob([texte], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = nomFichier;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const nomTraduction = () => (doc ? doc.nom.replace(/\.[^.]+$/, "") : "document") + "-" + trVers + ".txt";
   // Dictionnaire hors ligne : pour chaque langue, texte simplifié -> mot
   const simplifier = (s, code) => (estRtl(code)
     ? s.replace(/[ً-ْٰـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
@@ -542,7 +662,8 @@
   }
 
   /* ================= 7. AFFICHER ET RÉAGIR AUX CLICS ================= */
-  function afficher() {
+  // garderPosition = true : on redessine sans remonter en haut de l'écran
+  function afficher(garderPosition) {
     LANGUE_UI = profil.langue || choixUI;
     document.documentElement.lang = LANGUE_UI;
     document.documentElement.dir = LANGUE_UI === "ar" ? "rtl" : "ltr";
@@ -560,7 +681,7 @@
       $("trDe").onchange = () => { trDe = $("trDe").value; if (trDe === trVers) trVers = CODES.find((c) => c !== trDe); dernierTexte = $("src").value; afficher(); };
       $("trVers").onchange = () => { trVers = $("trVers").value; if (trDe === trVers) trDe = CODES.find((c) => c !== trVers); dernierTexte = $("src").value; afficher(); };
     }
-    window.scrollTo(0, 0);
+    if (!garderPosition) window.scrollTo(0, 0);
   }
 
   async function partager(texte, fichier) {
@@ -590,7 +711,7 @@
     if (act === "fermerAttest") { vue = retourAttest; afficher(); return; }
     if (act === "partagerAttest") {
       const e = ETAPES.find((s) => s.num === attestation.etape);
-      dessinerAttestation(attestation).toBlob((blob) => partager(t("attestPrete", { ville: ville(e) }) + " · Lawh", blob ? new File([blob], "lawh-attestation.png", { type: "image/png" }) : null));
+      dessinerAttestation(attestation).toBlob((blob) => partager(t("attestPrete", { ville: ville(e, attestation.apprend) }) + " · Lawh", blob ? new File([blob], "lawh-attestation.png", { type: "image/png" }) : null));
       return;
     }
     if (act === "biblio") { if (routeFinie(profil.apprend)) { vue = "biblio"; afficher(); } return; }
@@ -607,10 +728,22 @@
     if (act === "traduire") { traduire(); return; }
     if (act === "copier") { if (!sortie.vide) navigator.clipboard.writeText(sortie.texte).then(() => { b.textContent = t("copie"); }).catch(() => {}); return; }
     if (act === "ecouterTrad") { if (!sortie.vide) parler(sortie.texte.split("\n")[0], trVers); return; }
+    // Les actions du document
+    if (act === "docRetirer") { garderTexte(); doc = null; docSortie = ""; docEtat = { message: "", erreur: false, enCours: false }; afficher(true); return; }
+    if (act === "docTraduire") { garderTexte(); traduireDocument(); return; }
+    if (act === "docCopier") { navigator.clipboard.writeText(docSortie).then(() => { b.textContent = t("copie"); }).catch(() => {}); return; }
+    if (act === "docTelecharger") { telechargerTexte(docSortie, nomTraduction()); return; }
+    if (act === "docPartager") { partager(docSortie.slice(0, 3000), new File([docSortie], nomTraduction(), { type: "text/plain" })); return; }
   });
 
-  window.addEventListener("online", () => { if (vue === "traduire") afficher(); });
-  window.addEventListener("offline", () => { if (vue === "traduire") afficher(); });
+  // Quand l'élève a choisi un fichier ou pris une photo
+  const garderTexte = () => { if ($("src")) dernierTexte = $("src").value; };
+  document.addEventListener("change", (ev) => {
+    if ((ev.target.id === "docFichier" || ev.target.id === "docPhoto") && ev.target.files[0]) { garderTexte(); choisirDocument(ev.target.files[0]); }
+  });
+
+  window.addEventListener("online", () => { if (vue === "traduire") afficher(true); });
+  window.addEventListener("offline", () => { if (vue === "traduire") afficher(true); });
 
   /* ================= 8. DÉMARRAGE ================= */
   LANGUE_UI = profil.langue || "fr";
