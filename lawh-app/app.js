@@ -29,6 +29,8 @@
   const parle = () => profil.langue;                       // la langue de l'élève (= langue de l'interface)
   const cle = (a) => parle() + ">" + a;                     // clé d'une paire de langues
   const nomL = (code) => LANGUES[code].nom[LANGUE_UI] || LANGUES[code].nom.fr;
+  // Le nom d'une langue au milieu d'une phrase : en français et en espagnol, il prend une minuscule (« en chinois »)
+  const nomDans = (code) => (["fr", "es"].includes(LANGUE_UI) ? nomL(code).toLowerCase() : nomL(code));
   const estRtl = (code) => LANGUES[code].dir === "rtl";
   const dirL = (code) => LANGUES[code].dir; // "ltr" ou "rtl", pour l'attribut dir des textes
   const classeL = (code) => (estRtl(code) ? "ar" : code === "zh" ? "zh" : "");
@@ -106,7 +108,7 @@
   // Le bouton haut-parleur est toujours proposé pour les langues qui ont une voix prévue
   const peutParler = (code) => !!(synth && LANGUES[code].voix);
   const CODE_VOIX = { fr: "fr-FR", ar: "ar-SA", en: "en-US", es: "es-ES", zh: "zh-CN" };
-  function parler(texte, code) {
+  function parler(texte, code, vitesse) {
     if (!peutParler(code)) return;
     const v = voix[LANGUES[code].voix];
     // Les voix sont chargées, mais aucune pour cette langue : on explique comment l'installer
@@ -115,7 +117,7 @@
     const u = new SpeechSynthesisUtterance(texte);
     if (v) u.voice = v;
     u.lang = v ? v.lang : CODE_VOIX[LANGUES[code].voix];
-    u.rate = 0.8;
+    u.rate = vitesse || 0.8;
     u.onerror = () => aideVoix(code);
     synth.speak(u);
   }
@@ -365,50 +367,195 @@
   const langQ = (a) => (mode === "comprendre" ? a : parle());
   const langR = (a) => (mode === "comprendre" ? parle() : a);
 
+  /* Les 5 types d'exercices. Les 10 questions d'un niveau vont du plus facile au plus difficile :
+     choisir → écouter → relier les paires → écrire avec des lettres → reconstruire une phrase */
+  const PLAN = ["choix", "choix", "ecoute", "choix", "paires", "ecoute", "lettres", "lettres", "phrase", "phrase"];
+
+  // Découper un mot en « lettres » visibles : une lettre arabe garde ses voyelles, un caractère chinois reste entier
+  const lettresDe = (s) => (window.Intl && Intl.Segmenter
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s), (x) => x.segment)
+    : (s.match(/\P{M}\p{M}*/gu) || []));
+  // Découper une phrase en étiquettes : par mots, ou par caractères pour le chinois (qui n'a pas d'espaces)
+  const sansPonct = (s) => s.replace(/[.,!?¿¡،؟。，！？；;:«»"]/g, " ").replace(/\s+/g, " ").trim();
+  const etiquettesDe = (s, code) => (code === "zh" ? lettresDe(sansPonct(s).replace(/\s/g, "")) : sansPonct(s).split(" "));
+  const recoller = (liste, code) => liste.join(code === "zh" ? "" : " ");
+
+  // La phrase à reconstruire : le mot lui-même s'il est déjà une phrase, sinon sa phrase d'exemple
+  function phraseDe(m, a) {
+    const p = parle();
+    if (etiquettesDe(m[a], a).length >= 3) return { cible: m[a], aide: m[p] };
+    if (exemple(m, a) && exemple(m, p)) return { cible: exemple(m, a), aide: exemple(m, p) };
+    return null;
+  }
+  // Ce type d'exercice est-il possible pour ce mot ?
+  function possible(type, m, a, liste) {
+    if (type === "ecoute") return peutParler(a);
+    if (type === "paires") return liste.length >= 4;
+    if (type === "lettres") { const l = lettresDe(m[a]); return !/\s/.test(m[a]) && l.length >= 2 && l.length <= 10; }
+    if (type === "phrase") { const ph = phraseDe(m, a); if (!ph) return false; const n = etiquettesDe(ph.cible, a).length; return n >= 3 && n <= 9; }
+    return true;
+  }
+  // Mélanger jusqu'à obtenir un ordre différent de l'original (sinon l'exercice serait déjà résolu)
+  function melangerDifferent(liste) {
+    let m = melanger(liste);
+    for (let essai = 0; essai < 10 && m.join("") === liste.join(""); essai++) m = melanger(liste);
+    return m;
+  }
+
+  // Préparer une question d'un type donné
+  function creerQuestion(type, m, a, n, liste) {
+    const p = parle(), q = { type, m, fini: false };
+    if (type === "choix" || type === "ecoute") {
+      q.lq = type === "ecoute" ? a : langQ(a);        // la langue de la question
+      q.lr = type === "ecoute" ? p : langR(a);        // la langue des réponses
+      q.choix = melanger([m].concat(mauvaisesReponses(a, m, n, q.lr)));
+    } else if (type === "paires") {
+      const groupe = [m];
+      for (const x of melanger(liste)) if (groupe.length < 5 && !groupe.some((g) => g[a] === x[a] || g[p] === x[p])) groupe.push(x);
+      Object.assign(q, { groupe, gauche: melanger(groupe), droite: melanger(groupe), faits: [], sel: null, erreurs: 0, faux: false });
+    } else if (type === "lettres") {
+      q.cible = lettresDe(m[a]); q.tuiles = melangerDifferent(q.cible); q.saisie = [];
+    } else if (type === "phrase") {
+      const ph = phraseDe(m, a);
+      q.aide = ph.aide; q.cible = etiquettesDe(ph.cible, a); q.saisie = [];
+      // Deux étiquettes « pièges » prises dans d'autres phrases de la même langue
+      const autres = MOTS.filter((x) => x !== m && utilisable(x, a)).flatMap((x) => etiquettesDe(exemple(x, a) || x[a], a));
+      const pieges = melanger([...new Set(autres)].filter((w) => !q.cible.includes(w))).slice(0, 2);
+      q.tuiles = melangerDifferent(q.cible.concat(pieges));
+    }
+    return q;
+  }
+
   // Toujours 10 questions : si un niveau a moins de 10 mots, certains reviennent
   function demarrer(a, n, liste, revision) {
     let mots = melanger(liste);
     while (mots.length < REGLES.questions && !revision) mots = mots.concat(melanger(liste));
     mots = mots.slice(0, REGLES.questions);
-    Q = { a, n, revision, i: 0, bonnes: 0, repondu: false,
-      questions: mots.map((m) => ({ m, choix: melanger([m].concat(mauvaisesReponses(a, m, n, langR(a)))) })) };
+    // Les mots qui ont une phrase vont à la fin, là où sont les exercices de phrase
+    mots = mots.filter((m) => !possible("phrase", m, a, liste)).concat(mots.filter((m) => possible("phrase", m, a, liste)));
+    const questions = mots.map((m, i) => {
+      let type = revision ? "choix" : (PLAN[i] || "choix");
+      if (type === "phrase" && !possible("phrase", m, a, liste)) type = "lettres";
+      if (!possible(type, m, a, liste)) type = "choix";
+      return creerQuestion(type, m, a, n, liste);
+    });
+    Q = { a, n, liste, revision, i: 0, bonnes: 0, questions };
     vue = "quiz"; afficher();
   }
+
+  // --- Ce qui s'affiche pour chaque type d'exercice ---
+  const TYPES = { choix: "typeChoix", ecoute: "typeEcouter", paires: "typePaires", lettres: "typeLettres", phrase: "typePhrase" };
   function ecranQuiz() {
-    const q = Q.questions[Q.i], lq = langQ(Q.a), lr = langR(Q.a), e = Q.n && ETAPES.find((x) => x.num === Q.n.etape);
+    const q = Q.questions[Q.i], a = Q.a, p = parle(), e = Q.n && ETAPES.find((x) => x.num === Q.n.etape);
+    let corps = "";
+    if (q.type === "choix") corps = exoChoix(q);
+    if (q.type === "ecoute") corps = `<h2 class="consigne">${esc(t("exEcouter"))}</h2>
+      <div class="zone-son">
+        <button class="gros-son" style="background:${e ? e.couleur : "var(--indigo)"}" data-act="dire" data-t="${esc(q.m[a])}" data-l="${a}" aria-label="${esc(t("ecouter"))}">${ICONES.haut_parleur}</button>
+        <button class="lien-discret" style="border:0;background:none" data-act="direLent">${esc(t("exLent"))}</button>
+      </div>${options(q)}
+      ${q.fini ? "" : `<button class="lien-discret" style="border:0;background:none" data-act="sansSon">${esc(t("exPasEcouter"))}</button>`}`;
+    if (q.type === "paires") {
+      const bouton = (x, i, cote) => {
+        const fait = q.faits.includes(x), sel = q.sel && q.sel.cote === cote && q.sel.i === i, code = cote === "g" ? a : p;
+        return `<button class="paire${fait ? " fait" : ""}${sel ? " sel" : ""} ${classeL(code)}" dir="${dirL(code)}" data-act="paire" data-cote="${cote}" data-i="${i}"${fait || q.fini ? " disabled" : ""}>${esc(x[code])}</button>`;
+      };
+      corps = `<h2 class="consigne">${esc(t("exPaires"))}</h2>
+        <div class="paires"><div>${q.gauche.map((x, i) => bouton(x, i, "g")).join("")}</div><div>${q.droite.map((x, i) => bouton(x, i, "d")).join("")}</div></div>
+        <p class="note-bas" style="text-align:center">${esc(t("pairesCompteur", { n: q.faits.length, t: q.groupe.length }))}${q.faux ? ` · <span style="color:var(--red)">${esc(t("pairesFaux"))}</span>` : ""}</p>`;
+    }
+    if (q.type === "lettres") {
+      const plein = q.saisie.length === q.cible.length;
+      corps = `<h2 class="consigne">${esc(t("exLettres", { l: nomDans(a) }))}</h2>
+        <div class="lawh petit"><p class="mot ${classeL(p)}${estRtl(p) ? "" : " ltr"}" dir="${dirL(p)}">${esc(q.m[p])}</p></div>
+        <div class="cases" dir="${dirL(a)}">${q.cible.map((_, k) => `<span class="case ${classeL(a)}${q.saisie[k] !== undefined ? " pleine" : ""}">${q.saisie[k] !== undefined ? esc(q.tuiles[q.saisie[k]]) : ""}</span>`).join("")}</div>
+        ${q.fini ? "" : `<div class="tuiles" dir="${dirL(a)}">${q.tuiles.map((l, i) => `<button class="tuile ${classeL(a)}" data-act="tuile" data-i="${i}"${q.saisie.includes(i) ? " disabled" : ""}>${esc(l)}</button>`).join("")}</div>
+        <div class="deux"><button class="btn ghost" data-act="effacerTuile"${q.saisie.length ? "" : " disabled"}>${esc(t("effacerLettre"))}</button><button class="btn gold" data-act="verifier"${plein ? "" : " disabled"}>${esc(t("verifier"))}</button></div>`}`;
+    }
+    if (q.type === "phrase") {
+      corps = `<h2 class="consigne">${esc(t("exPhrase", { l: nomDans(a) }))}</h2>
+        <div class="bulle-phrase ${classeL(p)}" dir="${dirL(p)}">${esc(q.aide)}</div>
+        <div class="zone-phrase" dir="${dirL(a)}">${q.saisie.map((i, k) => `<button class="tuile mot-tuile ${classeL(a)}" data-act="retirerTuile" data-k="${k}"${q.fini ? " disabled" : ""}>${esc(q.tuiles[i])}</button>`).join("")}</div>
+        ${q.fini ? "" : `<div class="tuiles" dir="${dirL(a)}">${q.tuiles.map((w, i) => `<button class="tuile mot-tuile ${classeL(a)}" data-act="tuile" data-i="${i}"${q.saisie.includes(i) ? " disabled" : ""}>${esc(w)}</button>`).join("")}</div>
+        <button class="btn gold large" data-act="verifier"${q.saisie.length ? "" : " disabled"}>${esc(t("verifier"))}</button>`}`;
+    }
     return `<div class="corps" style="padding-top:calc(14px + env(safe-area-inset-top))">
       <div class="qhead">
-        <button class="icone" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" data-act="route" data-c="${Q.a}" aria-label="${esc(t("retour"))}">${ICONES.fermer}</button>
+        <button class="icone" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" data-act="route" data-c="${a}" aria-label="${esc(t("retour"))}">${ICONES.fermer}</button>
         <strong style="flex:1">${esc(Q.revision ? t("revisionTitre") : titreNiveau(Q.n))}</strong>
         <span dir="ltr">${Q.i + 1} / ${Q.questions.length}</span>
         <div class="qbar" style="flex-basis:100%" aria-hidden="true"><i style="width:${Q.i / Q.questions.length * 100}%;${e ? "background:" + e.couleur : ""}"></i></div>
       </div>
-      <div class="lawh">
-        <p class="ask">${esc(mode === "comprendre" ? t("queVeutDire") : t("commentDit", { l: nomL(Q.a) }))}</p>
-        <p class="mot ${classeL(lq)}${estRtl(lq) ? "" : " ltr"}" dir="${dirL(lq)}">${esc(q.m[lq])}</p>
-        ${pron(q.m, lq) ? `<p class="pr" dir="ltr">${esc(pron(q.m, lq))}</p>` : ""}
-        ${boutonVoix(q.m[lq], lq)}
-      </div>
-      <div class="opts">${q.choix.map((o, k) => `<button class="opt${estRtl(lr) ? " rtl" : ""}" data-act="repondre" data-o="${k}"><span class="k">${"ABC"[k]}</span><span class="t ${classeL(lr)}" dir="${dirL(lr)}">${esc(o[lr])}${pron(o, lr) ? `<small>${esc(pron(o, lr))}</small>` : ""}</span></button>`).join("")}</div>
-      <div class="fb" id="fb" aria-live="polite"></div>
+      <span class="type-exo">${esc(t(TYPES[q.type]))}</span>
+      ${corps}
+      <div class="fb" id="fb" aria-live="polite">${q.fini ? retour(q) : ""}</div>
     </div>`;
   }
-  function repondre(k) {
-    if (Q.repondu) return; Q.repondu = true;
-    const q = Q.questions[Q.i], bon = q.choix[k] === q.m;
-    if (bon) { Q.bonnes++; if (Q.revision) oublierErreur(Q.a, q.m.id); } else noterErreur(Q.a, q.m.id);
-    sauver();
-    document.querySelectorAll(".opt").forEach((b, j) => { b.disabled = true; if (q.choix[j] === q.m) b.classList.add("ok"); else if (j === k) b.classList.add("ko"); });
-    const bravo = t("bravo");
-    const msg = bon ? bravo[Math.floor(Math.random() * bravo.length)] : t("faux", { r: q.m[langR(Q.a)] });
+  // Le choix parmi 3 (l'exercice d'origine)
+  function exoChoix(q) {
+    return `<div class="lawh">
+        <p class="ask">${esc(mode === "comprendre" ? t("queVeutDire") : t("commentDit", { l: nomDans(Q.a) }))}</p>
+        <p class="mot ${classeL(q.lq)}${estRtl(q.lq) ? "" : " ltr"}" dir="${dirL(q.lq)}">${esc(q.m[q.lq])}</p>
+        ${pron(q.m, q.lq) ? `<p class="pr" dir="ltr">${esc(pron(q.m, q.lq))}</p>` : ""}
+        ${boutonVoix(q.m[q.lq], q.lq)}
+      </div>${options(q)}`;
+  }
+  // Les 3 boutons de réponse (choisir et écouter)
+  function options(q) {
+    return `<div class="opts">${q.choix.map((o, k) => {
+      const etat = !q.fini ? "" : o === q.m ? " ok" : k === q.reponse ? " ko" : "";
+      return `<button class="opt${estRtl(q.lr) ? " rtl" : ""}${etat}" data-act="repondre" data-o="${k}"${q.fini ? " disabled" : ""}><span class="k">${"ABC"[k]}</span><span class="t ${classeL(q.lr)}" dir="${dirL(q.lr)}">${esc(o[q.lr])}${pron(o, q.lr) ? `<small>${esc(pron(o, q.lr))}</small>` : ""}</span></button>`;
+    }).join("")}</div>`;
+  }
+  // Le message après la réponse, avec la bonne réponse et le haut-parleur
+  function retour(q) {
+    const a = Q.a, bravo = t("bravo");
+    let bonne = "", aEcouter = q.m[a];
+    if (q.type === "choix") bonne = q.m[q.lr];
+    if (q.type === "ecoute") bonne = q.m[q.lr];
+    if (q.type === "lettres") bonne = q.m[a];
+    if (q.type === "phrase") { bonne = recoller(q.cible, a); aEcouter = bonne; }
+    const msg = q.bon ? bravo[q.m.id.length % bravo.length] : (q.type === "paires" ? t("pairesRate") : t("faux", { r: bonne }));
     const dernier = Q.i + 1 >= Q.questions.length;
-    // Après la réponse : le haut-parleur pour écouter le mot dans la langue apprise
-    $("fb").innerHTML = `<span style="color:${bon ? "var(--green)" : "var(--red)"}">${esc(msg)}</span>${boutonVoix(q.m[Q.a], Q.a)}<button class="btn gold" data-act="suivant" id="suivant">${esc(dernier ? t("voirNote") : t("suivant"))}</button>`;
+    return `<span style="color:${q.bon ? "var(--green)" : "var(--red)"}">${esc(msg)}</span>${q.type === "paires" ? "" : boutonVoix(aEcouter, a)}<button class="btn gold" data-act="suivant" id="suivant">${esc(dernier ? t("voirNote") : t("suivant"))}</button>`;
+  }
+
+  // --- Les réponses ---
+  function finir(bon, motsRates) {
+    const q = Q.questions[Q.i];
+    q.fini = true; q.bon = bon;
+    if (bon) { Q.bonnes++; if (Q.revision) oublierErreur(Q.a, q.m.id); }
+    (motsRates || (bon ? [] : [q.m])).forEach((x) => noterErreur(Q.a, x.id));
+    sauver();
     if (navigator.vibrate && !bon) navigator.vibrate(120);
-    $("suivant").focus();
+    afficher(true);
+    if ($("suivant")) $("suivant").focus();
+  }
+  function repondre(k) {
+    const q = Q.questions[Q.i]; if (q.fini) return;
+    q.reponse = k; finir(q.choix[k] === q.m);
+  }
+  function toucherPaire(cote, i) {
+    const q = Q.questions[Q.i]; if (q.fini) return;
+    const x = (cote === "g" ? q.gauche : q.droite)[i];
+    if (cote === "g") parler(x[Q.a], Q.a);          // le mot appris est prononcé quand on le touche
+    q.faux = false;
+    if (!q.sel || q.sel.cote === cote) { q.sel = { cote, i }; afficher(true); return; }
+    const autre = (q.sel.cote === "g" ? q.gauche : q.droite)[q.sel.i];
+    if (autre === x) q.faits.push(x);
+    else { q.erreurs++; q.faux = true; q.rates = (q.rates || []).concat(cote === "g" ? x : autre); }
+    q.sel = null;
+    if (q.faits.length === q.groupe.length) return finir(q.erreurs <= 1, q.rates || []);
+    afficher(true);
+  }
+  function verifier() {
+    const q = Q.questions[Q.i]; if (q.fini) return;
+    const tape = q.saisie.map((i) => q.tuiles[i]);
+    const egal = (x, y) => recoller(x, Q.a).toLowerCase() === recoller(y, Q.a).toLowerCase();
+    finir(egal(tape, q.cible));
   }
   function suivant() {
-    Q.i++; Q.repondu = false;
+    Q.i++;
     if (Q.i < Q.questions.length) { afficher(); return; }
     if (Q.revision) { R = { revision: true, a: Q.a, bonnes: Q.bonnes, total: Q.questions.length }; vue = "resultat"; afficher(); return; }
     const note = Q.bonnes * REGLES.pointsParBonne;
@@ -738,6 +885,8 @@
       $("trVers").onchange = () => { trVers = $("trVers").value; if (trDe === trVers) trDe = CODES.find((c) => c !== trVers); dernierTexte = $("src").value; afficher(); };
     }
     if (!garderPosition) window.scrollTo(0, 0);
+    // Exercice « écouter » : on fait entendre le mot dès que la question s'affiche
+    if (vue === "quiz" && !garderPosition) { const q = Q.questions[Q.i]; if (q.type === "ecoute" && !q.fini) setTimeout(() => parler(q.m[Q.a], Q.a), 300); }
   }
 
   async function partager(texte, fichier) {
@@ -768,6 +917,13 @@
     if (act === "decFin") { marquerDecouvert(D.a, D.n); demarrer(D.a, D.n, motsDuNiveau(D.n, D.a), false); return; }
     if (act === "revoir") { const a = profil.apprend, l = MOTS.filter((m) => erreurs(a).includes(m.id) && utilisable(m, a)); if (l.length) demarrer(a, null, l.slice(0, REGLES.questions), true); return; }
     if (act === "repondre") { repondre(+b.dataset.o); return; }
+    if (act === "paire") { toucherPaire(b.dataset.cote, +b.dataset.i); return; }
+    if (act === "tuile") { Q.questions[Q.i].saisie.push(+b.dataset.i); afficher(true); return; }
+    if (act === "effacerTuile") { Q.questions[Q.i].saisie.pop(); afficher(true); return; }
+    if (act === "retirerTuile") { Q.questions[Q.i].saisie.splice(+b.dataset.k, 1); afficher(true); return; }
+    if (act === "verifier") { verifier(); return; }
+    if (act === "direLent") { const q = Q.questions[Q.i]; parler(q.m[Q.a], Q.a, 0.5); return; }
+    if (act === "sansSon") { const q = Q.questions[Q.i]; Q.questions[Q.i] = creerQuestion("choix", q.m, Q.a, Q.n, Q.liste); afficher(true); return; }
     if (act === "suivant") { suivant(); return; }
     if (act === "dire") { parler(b.dataset.t, b.dataset.l); return; }
     if (act === "partager") { partager(t("partageTexte", { note: R.note, langue: nomL(R.a) })); return; }
