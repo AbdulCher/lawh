@@ -98,14 +98,33 @@
     ["fr", "ar", "en", "es", "zh"].forEach((l) => { voix[l] = toutes.find((v) => v.lang.toLowerCase().startsWith(l)) || null; });
   }
   if (synth) { chargerVoix(); synth.onvoiceschanged = chargerVoix; }
-  const peutParler = (code) => !!(synth && LANGUES[code].voix && voix[LANGUES[code].voix]);
+  const peutParler = (code) => !!(synth && LANGUES[code].voix);
+  const CODE_VOIX = { fr: "fr-FR", ar: "ar-SA", en: "en-US", es: "es-ES", zh: "zh-CN" };
   function parler(texte, code) {
     if (!peutParler(code)) return;
     const v = voix[LANGUES[code].voix];
+    // Les voix sont chargées, mais aucune pour cette langue : on explique comment l'installer
+    if (!v && synth.getVoices().length) { aideVoix(code); return; }
     synth.cancel();
     const u = new SpeechSynthesisUtterance(texte);
-    u.voice = v; u.lang = v.lang; u.rate = 0.8;
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : CODE_VOIX[LANGUES[code].voix];
+    u.rate = 0.8;
+    u.onerror = () => aideVoix(code);
     synth.speak(u);
+  }
+  // Un petit message en bas de l'écran, qui disparaît après 6 secondes
+  function aideVoix(code) {
+    let bulle = $("bulle");
+    if (!bulle) {
+      bulle = document.createElement("div");
+      bulle.id = "bulle"; bulle.className = "bulle"; bulle.setAttribute("role", "status");
+      document.body.appendChild(bulle);
+    }
+    bulle.textContent = t("voixManquante", { l: nomL(code) });
+    bulle.classList.add("visible");
+    clearTimeout(aideVoix.minuteur);
+    aideVoix.minuteur = setTimeout(() => bulle.classList.remove("visible"), 6000);
   }
 
   /* ================= 5. PETITS DESSINS (icônes) ================= */
@@ -320,7 +339,7 @@
     const bravo = t("bravo");
     const msg = bon ? bravo[Math.floor(Math.random() * bravo.length)] : t("faux", { r: q.m[langR(Q.a)] });
     const dernier = Q.i + 1 >= Q.questions.length;
-    $("fb").innerHTML = `<span style="color:${bon ? "var(--green)" : "var(--red)"}">${esc(msg)}</span><button class="btn gold" data-act="suivant" id="suivant">${esc(dernier ? t("voirNote") : t("suivant"))}</button>`;
+    $("fb").innerHTML = `<span style="color:${bon ? "var(--green)" : "var(--red)"}">${esc(msg)}</span>${boutonVoix(q.m[Q.a], Q.a)}<button class="btn gold" data-act="suivant" id="suivant">${esc(dernier ? t("voirNote") : t("suivant"))}</button>`;
     if (navigator.vibrate && !bon) navigator.vibrate(120);
     $("suivant").focus();
   }

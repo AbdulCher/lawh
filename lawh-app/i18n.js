@@ -9,7 +9,9 @@
   Pour ajouter une langue d'interface (ex. pulaar), copiez le bloc "fr",
   renommez-le "ff" et traduisez chaque phrase.
 */
+
 const TEXTES = {
+  voixManquante: "Votre téléphone n'a pas encore la voix « {l} ». Installez-la dans Paramètres → Langue → Synthèse vocale, puis réessayez.",
   fr: {
     sousTitre: "Apprendre les langues, mot après mot",
     qLangue: "Quelle langue parlez-vous ?",
@@ -111,7 +113,7 @@ const TEXTES = {
     apprenant: "Apprenant",
     statPoints: "Points", statSerie: "Série", statAttest: "Attestations"
   },
-
+  voixManquante: "هاتفك لا يملك بعد صوت «{l}». ثبّته من الإعدادات ← اللغة ← تحويل النص إلى كلام، ثم أعد المحاولة.",
   ar: {
     sousTitre: "تعلّم اللغات، كلمةً بعد كلمة",
     qLangue: "ما هي اللغة التي تتكلمها؟",
@@ -213,7 +215,7 @@ const TEXTES = {
     apprenant: "متعلّم",
     statPoints: "النقاط", statSerie: "السلسلة", statAttest: "الشهادات"
   },
-
+  voixManquante: "Your phone does not have the “{l}” voice yet. Install it in Settings → Language → Text-to-speech, then try again.",
   en: {
     sousTitre: "Learn languages, word by word",
     qLangue: "Which language do you speak?",
@@ -315,7 +317,7 @@ const TEXTES = {
     apprenant: "Learner",
     statPoints: "Points", statSerie: "Streak", statAttest: "Certificates"
   },
-
+  voixManquante: "Tu teléfono todavía no tiene la voz «{l}». Instálala en Ajustes → Idioma → Síntesis de voz y vuelve a intentarlo.",
   es: {
     sousTitre: "Aprender idiomas, palabra a palabra",
     qLangue: "¿Qué idioma hablas?",

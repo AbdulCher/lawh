@@ -30,7 +30,7 @@ const LANGUES = {
   es:  { groupe: "internationale", natif: "Español", dir: "ltr", voix: "es",
          nom: { fr: "Espagnol", ar: "الإسبانية", en: "Spanish", es: "Español" } },
   zh:  { groupe: "internationale", natif: "中文", dir: "ltr", voix: "zh",
-         nom: { fr: "Mandarin", ar: "الصينية", en: "Mandarin", es: "Mandarín" } }
+         nom: { fr: "Chinois", ar: "الصينية", en: "Chinese", es: "Chino" } }
 };
 
 /* Les 4 étapes de la route de la caravane : une couleur, un symbole et une ville chacune.
