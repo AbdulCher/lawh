@@ -25,11 +25,12 @@
   const sauver = () => { ecrire("lawh-profil", profil); ecrire("lawh-notes", notes); };
 
   /* ================= 2. LE CONTENU ================= */
-  let MOTS = [], NIVEAUX = [];
+  let MOTS = [], NIVEAUX = [], ASTUCES = [];
   const parle = () => profil.langue;                       // la langue de l'élève (= langue de l'interface)
   const cle = (a) => parle() + ">" + a;                     // clé d'une paire de langues
   const nomL = (code) => LANGUES[code].nom[LANGUE_UI] || LANGUES[code].nom.fr;
   const estRtl = (code) => LANGUES[code].dir === "rtl";
+  const dirL = (code) => LANGUES[code].dir; // "ltr" ou "rtl", pour l'attribut dir des textes
   const classeL = (code) => (estRtl(code) ? "ar" : code === "zh" ? "zh" : "");
   const pron = (m, code) => m[code + "_prononciation"] || "";
   // La route d'une langue, et ce qui en dépend : la ville de chaque étape, le titre du voyage, le véhicule
@@ -143,6 +144,7 @@
     haut_parleur: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
     revoir: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg>',
     partage: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/></svg>',
+    ampoule: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f2b705" stroke-width="2.2" stroke-linecap="round" style="flex:none;margin-top:2px"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>',
     maison: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2a1708" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>',
     // Les symboles des étapes
     puits: (c) => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><path d="M5 10h14M7 10v9h10v-9M9 10V6h6v4M12 3v3"/></svg>`,
@@ -296,6 +298,59 @@
       </div>`;
   }
 
+  // --- 6.3 bis Découvrir les mots d'un niveau, avant les exercices ---
+  let D = null;   // la découverte en cours : { a, n, mots, i } (i = le mot affiché)
+  const exemple = (m, code) => m["exemple_" + code] || "";
+  // L'astuce à montrer sur la carte d'un mot : celle liée à ce mot,
+  // ou, sur la première carte, une astuce du niveau qui n'est liée à aucun mot présent
+  function astuceDe(a, n, m) {
+    const liste = ASTUCES.filter((x) => x.langue === a && x.niveau === n.niveau);
+    const liee = liste.find((x) => x.mot === m.id);
+    if (liee) return liee[LANGUE_UI] || liee.fr;
+    const libre = D.i === 0 && liste.find((x) => !x.mot || !D.mots.some((y) => y.id === x.mot));
+    return libre ? (libre[LANGUE_UI] || libre.fr) : "";
+  }
+  // Un niveau déjà découvert (pour cette paire de langues) passe directement aux exercices
+  const decouvert = (a, n) => ((profil.decouverts || {})[cle(a)] || []).includes(n.niveau);
+  function marquerDecouvert(a, n) {
+    profil.decouverts = profil.decouverts || {};
+    const liste = (profil.decouverts[cle(a)] = profil.decouverts[cle(a)] || []);
+    if (!liste.includes(n.niveau)) liste.push(n.niveau);
+    sauver();
+  }
+  function decouvrir(a, n) { D = { a, n, mots: motsDuNiveau(n, a), i: 0 }; vue = "decouverte"; afficher(); }
+
+  function ecranDecouverte() {
+    const a = D.a, p = parle(), m = D.mots[D.i], e = ETAPES.find((x) => x.num === D.n.etape);
+    const ex = exemple(m, a), exTrad = exemple(m, p), exPr = m["exemple_" + a + "_prononciation"] || "", astuce = astuceDe(a, D.n, m);
+    const dernier = D.i === D.mots.length - 1;
+    return `<div class="corps" style="padding-top:calc(14px + env(safe-area-inset-top))">
+      <div class="qhead">
+        <button class="icone" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" data-act="route" data-c="${a}" aria-label="${esc(t("retour"))}">${ICONES.fermer}</button>
+        <div style="flex:1"><small style="color:var(--mute)">${esc(t("etapeN", { n: e.num, ville: ville(e, a) }))} · ${esc(titreNiveau(D.n))}</small><br><strong>${esc(t("nouveauxMots"))}</strong></div>
+        <span dir="ltr">${D.i + 1} / ${D.mots.length}</span>
+      </div>
+      <div class="segments" aria-hidden="true">${D.mots.map((x, k) => `<i style="background:${k <= D.i ? e.couleur : "var(--line)"}"></i>`).join("")}</div>
+      <div class="lawh">
+        <p class="ask">${esc(t("nouveauMot"))}</p>
+        <p class="mot ${classeL(a)}${estRtl(a) ? "" : " ltr"}" dir="${dirL(a)}">${esc(m[a])}</p>
+        ${pron(m, a) ? `<p class="pr" dir="ltr">${esc(pron(m, a))}</p>` : ""}
+        ${boutonVoix(m[a], a)}
+        <p class="traduction ${classeL(p)}" dir="${dirL(p)}">${esc(m[p])}</p>
+      </div>
+      ${ex ? `<section class="exemple"><div style="flex:1"><small>${esc(t("exemple"))}</small>
+          <div class="ex-phrase ${classeL(a)}" dir="${dirL(a)}">${esc(ex)}</div>
+          ${exPr ? `<div class="ex-pr" dir="ltr">${esc(exPr)}</div>` : ""}
+          ${exTrad ? `<div class="ex-trad ${classeL(p)}" dir="${dirL(p)}">${esc(exTrad)}</div>` : ""}
+        </div>${boutonVoix(ex, a)}</section>` : ""}
+      ${astuce ? `<section class="astuce">${ICONES.ampoule}<div><b>${esc(t("astuce"))}</b><div>${esc(astuce)}</div></div></section>` : ""}
+      <div class="deux">
+        <button class="btn ghost" data-act="decPrec"${D.i === 0 ? " disabled" : ""}>${esc(t("precedent"))}</button>
+        <button class="btn gold" data-act="${dernier ? "decFin" : "decSuiv"}">${esc(dernier ? t("commencerExos") : t("motSuivant"))}</button>
+      </div>
+    </div>`;
+  }
+
   // --- 6.4 Le quiz ---
   // Les deux mauvaises réponses : faciles (autres thèmes) ou difficiles (même thème, même niveau)
   function mauvaisesReponses(a, m, n, lr) {
@@ -325,16 +380,16 @@
       <div class="qhead">
         <button class="icone" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" data-act="route" data-c="${Q.a}" aria-label="${esc(t("retour"))}">${ICONES.fermer}</button>
         <strong style="flex:1">${esc(Q.revision ? t("revisionTitre") : titreNiveau(Q.n))}</strong>
-        <span>${Q.i + 1} / ${Q.questions.length}</span>
+        <span dir="ltr">${Q.i + 1} / ${Q.questions.length}</span>
         <div class="qbar" style="flex-basis:100%" aria-hidden="true"><i style="width:${Q.i / Q.questions.length * 100}%;${e ? "background:" + e.couleur : ""}"></i></div>
       </div>
       <div class="lawh">
         <p class="ask">${esc(mode === "comprendre" ? t("queVeutDire") : t("commentDit", { l: nomL(Q.a) }))}</p>
-        <p class="mot ${classeL(lq)}${estRtl(lq) ? "" : " ltr"}">${esc(q.m[lq])}</p>
-        ${pron(q.m, lq) ? `<p class="pr">${esc(pron(q.m, lq))}</p>` : ""}
+        <p class="mot ${classeL(lq)}${estRtl(lq) ? "" : " ltr"}" dir="${dirL(lq)}">${esc(q.m[lq])}</p>
+        ${pron(q.m, lq) ? `<p class="pr" dir="ltr">${esc(pron(q.m, lq))}</p>` : ""}
         ${boutonVoix(q.m[lq], lq)}
       </div>
-      <div class="opts">${q.choix.map((o, k) => `<button class="opt${estRtl(lr) ? " rtl" : ""}" data-act="repondre" data-o="${k}"><span class="k">${"ABC"[k]}</span><span class="t ${classeL(lr)}">${esc(o[lr])}${pron(o, lr) ? `<small>${esc(pron(o, lr))}</small>` : ""}</span></button>`).join("")}</div>
+      <div class="opts">${q.choix.map((o, k) => `<button class="opt${estRtl(lr) ? " rtl" : ""}" data-act="repondre" data-o="${k}"><span class="k">${"ABC"[k]}</span><span class="t ${classeL(lr)}" dir="${dirL(lr)}">${esc(o[lr])}${pron(o, lr) ? `<small>${esc(pron(o, lr))}</small>` : ""}</span></button>`).join("")}</div>
       <div class="fb" id="fb" aria-live="polite"></div>
     </div>`;
   }
@@ -402,6 +457,7 @@
           <button class="btn ghost" data-act="revoir"${nbErr ? "" : " disabled"}>${ICONES.revoir}${esc(t("revoirErreurs", { n: nbErr }))}</button>
           <button class="btn wa" data-act="partager">${ICONES.partage}${esc(t("partager"))}</button>
         </div>
+        <button class="lien-discret" style="border:0;background:none" data-act="revoirMots" data-n="${R.n.niveau}">${esc(t("revoirMots"))}</button>
         <button class="lien-discret" style="border:0;background:none" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button>
       </div>`;
   }
@@ -668,10 +724,10 @@
     document.documentElement.lang = LANGUE_UI;
     document.documentElement.dir = LANGUE_UI === "ar" ? "rtl" : "ltr";
     if (!profil.langue) vue = "bienvenue";
-    const ecrans = { bienvenue: ecranBienvenue, accueil: ecranAccueil, route: ecranRoute, quiz: ecranQuiz, resultat: ecranResultat, attestation: ecranAttestation, biblio: ecranBiblio, parcours: ecranParcours, traduire: ecranTraduire };
+    const ecrans = { bienvenue: ecranBienvenue, accueil: ecranAccueil, route: ecranRoute, decouverte: ecranDecouverte, quiz: ecranQuiz, resultat: ecranResultat, attestation: ecranAttestation, biblio: ecranBiblio, parcours: ecranParcours, traduire: ecranTraduire };
     $("app").innerHTML = ecrans[vue]();
     // La barre du bas : visible partout sauf pendant le quiz et à la bienvenue
-    $("nav").classList.toggle("hide", ["bienvenue", "quiz"].includes(vue));
+    $("nav").classList.toggle("hide", ["bienvenue", "decouverte", "quiz"].includes(vue));
     ["accueil", "traduire", "parcours"].forEach((v) => {
       $("nav-l-" + v).textContent = t(v === "accueil" ? "navApprendre" : v === "traduire" ? "navTraduire" : "navParcours");
       const actif = v === vue || (v === "accueil" && ["route", "resultat", "attestation", "biblio"].includes(vue));
@@ -700,7 +756,16 @@
     if (act === "nav") { vue = b.dataset.v; confirmerEffacement = false; afficher(); return; }
     if (act === "apprendre" || act === "route") { profil.apprend = b.dataset.c; sauver(); vue = "route"; afficher(); return; }
     if (act === "mode") { mode = b.dataset.m; afficher(); return; }
-    if (act === "jouer") { const n = NIVEAUX.find((x) => x.niveau === +b.dataset.n); demarrer(profil.apprend, n, motsDuNiveau(n, profil.apprend), false); return; }
+    if (act === "jouer") {
+      const a = profil.apprend, n = NIVEAUX.find((x) => x.niveau === +b.dataset.n);
+      // Première fois : on découvre d'abord les mots. Ensuite : directement les exercices.
+      if (!decouvert(a, n)) decouvrir(a, n); else demarrer(a, n, motsDuNiveau(n, a), false);
+      return;
+    }
+    if (act === "revoirMots") { decouvrir(profil.apprend, NIVEAUX.find((x) => x.niveau === +b.dataset.n)); return; }
+    if (act === "decPrec") { D.i--; afficher(); return; }
+    if (act === "decSuiv") { D.i++; afficher(); return; }
+    if (act === "decFin") { marquerDecouvert(D.a, D.n); demarrer(D.a, D.n, motsDuNiveau(D.n, D.a), false); return; }
     if (act === "revoir") { const a = profil.apprend, l = MOTS.filter((m) => erreurs(a).includes(m.id) && utilisable(m, a)); if (l.length) demarrer(a, null, l.slice(0, REGLES.questions), true); return; }
     if (act === "repondre") { repondre(+b.dataset.o); return; }
     if (act === "suivant") { suivant(); return; }
@@ -749,7 +814,7 @@
   LANGUE_UI = profil.langue || "fr";
   chargerContenu()
     .then((c) => {
-      MOTS = c.mots; NIVEAUX = c.niveaux; construireIndex();
+      MOTS = c.mots; NIVEAUX = c.niveaux; ASTUCES = c.astuces; construireIndex();
       if (profil.apprend && !LANGUES[profil.apprend]) profil.apprend = null;
       vue = profil.langue ? "accueil" : "bienvenue";
       afficher();

@@ -167,7 +167,8 @@ function enObjets(lignes) {
 /* Va chercher les deux fichiers en même temps, puis les prépare. */
 async function chargerContenu() {
   const lire = (f) => fetch("contenu/" + f).then((r) => { if (!r.ok) throw new Error(f); return r.text(); });
-  const [texteMots, texteNiveaux] = await Promise.all([lire("mots.csv"), lire("niveaux.csv")]);
+  // astuces.csv est facultatif : s'il manque, l'application marche quand même, sans astuces
+  const [texteMots, texteNiveaux, texteAstuces] = await Promise.all([lire("mots.csv"), lire("niveaux.csv"), lire("astuces.csv").catch(() => "")]);
 
   const mots = enObjets(lireCSV(texteMots))
     .filter((m) => m.id)
@@ -182,5 +183,8 @@ async function chargerContenu() {
     }))
     .sort((a, b) => a.niveau - b.niveau);
 
-  return { mots, niveaux };
+  // Les astuces : une par langue apprise et par niveau, écrite dans chaque langue d'interface
+  const astuces = texteAstuces ? enObjets(lireCSV(texteAstuces)).map((x) => ({ ...x, niveau: Number(x.niveau) })) : [];
+
+  return { mots, niveaux, astuces };
 }

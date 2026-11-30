@@ -11,6 +11,14 @@
 */
 const TEXTES = {
   fr: {
+    nouveauxMots: "Nouveaux mots",
+    nouveauMot: "Nouveau mot",
+    exemple: "Exemple",
+    astuce: "Astuce",
+    precedent: "← Précédent",
+    motSuivant: "Mot suivant →",
+    commencerExos: "Commencer les exercices →",
+    revoirMots: "Revoir les mots de ce niveau",
     docTitre: "Traduire un document",
     docLead: "Un PDF, une photo ou un fichier texte, jusqu'à {max} pages. Il faut internet.",
     docChoisir: "Choisir un fichier",
@@ -132,6 +140,14 @@ const TEXTES = {
   },
 
   ar: {
+    nouveauxMots: "كلمات جديدة",
+    nouveauMot: "كلمة جديدة",
+    exemple: "مثال",
+    astuce: "نصيحة",
+    precedent: "السابق →",
+    motSuivant: "← الكلمة التالية",
+    commencerExos: "← ابدأ التمارين",
+    revoirMots: "راجع كلمات هذا المستوى",
     docTitre: "ترجمة مستند",
     docLead: "ملف PDF أو صورة أو ملف نصي، حتى {max} صفحات. يلزم الاتصال بالإنترنت.",
     docChoisir: "اختر ملفًا",
@@ -253,6 +269,14 @@ const TEXTES = {
   },
 
   en: {
+    nouveauxMots: "New words",
+    nouveauMot: "New word",
+    exemple: "Example",
+    astuce: "Tip",
+    precedent: "← Previous",
+    motSuivant: "Next word →",
+    commencerExos: "Start the exercises →",
+    revoirMots: "Review this level's words",
     docTitre: "Translate a document",
     docLead: "A PDF, a photo or a text file, up to {max} pages. Internet is required.",
     docChoisir: "Choose a file",
@@ -374,6 +398,14 @@ const TEXTES = {
   },
 
   es: {
+    nouveauxMots: "Palabras nuevas",
+    nouveauMot: "Palabra nueva",
+    exemple: "Ejemplo",
+    astuce: "Consejo",
+    precedent: "← Anterior",
+    motSuivant: "Palabra siguiente →",
+    commencerExos: "Empezar los ejercicios →",
+    revoirMots: "Repasar las palabras de este nivel",
     docTitre: "Traducir un documento",
     docLead: "Un PDF, una foto o un archivo de texto, hasta {max} páginas. Hace falta internet.",
     docChoisir: "Elegir un archivo",
