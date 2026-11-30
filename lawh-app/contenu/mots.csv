@@ -39,69 +39,69 @@ desert,3,nature,Désert,صَحْرَاء,,Desert,Desierto,,,沙漠,shāmò,,,,Le
 chameau,3,nature,Chameau,جَمَل,,Camel,Camello,,,骆驼,luòtuo,,,,Le chameau traverse le désert.,الجَمَلُ يَعْبُرُ الصَّحْرَاءَ.,The camel crosses the desert.,El camello cruza el desierto.,骆驼穿过沙漠。,luòtuo chuānguò shāmò.
 tente,3,maison,Tente,خَيْمَة,خَيْمَة,Tent,Tienda de campaña,khayma,Hassaniya à faire valider,帐篷,zhàngpeng,,,,Nous buvons le thé sous la tente.,نَشْرَبُ الشَّايَ فِي الخَيْمَةِ.,We drink tea in the tent.,Tomamos té en la tienda.,我们在帐篷里喝茶。,wǒmen zài zhàngpeng lǐ hē chá.
 marche,3,lieux,Marché,سُوق,,Market,Mercado,,,市场,shìchǎng,,,,Ma mère va au marché.,أُمِّي تَذْهَبُ إِلَى السُّوقِ.,My mother goes to the market.,Mi madre va al mercado.,我妈妈去市场。,wǒ māma qù shìchǎng.
-nourriture,4,nourriture,Nourriture,طَعَام,,Food,Comida,,,食物,shíwù,,,,,,,,,
-riz,4,nourriture,Riz,أَرُزّ,,Rice,Arroz,,,米饭,mǐfàn,,,,,,,,,
-lait,4,nourriture,Lait,حَلِيب,,Milk,Leche,,,牛奶,niúnǎi,,,,,,,,,
-poisson,4,nourriture,Poisson,سَمَك,,Fish,Pescado,,,鱼,yú,,,,,,,,,
-viande,4,nourriture,Viande,لَحْم,,Meat,Carne,,,肉,ròu,,,,,,,,,
-the,4,nourriture,Thé,شَاي,أَتَايْ,Tea,Té,atâye,Hassaniya à faire valider,茶,chá,,,,,,,,,
-medecin,4,santé,Médecin,طَبِيب,,Doctor,Médico,,,医生,yīshēng,,,,,,,,,
-hopital,4,santé,Hôpital,مُسْتَشْفَى,,Hospital,Hospital,,,医院,yīyuàn,,,,,,,,,
-medicament,4,santé,Médicament,دَوَاء,,Medicine,Medicamento,,,药,yào,,,,,,,,,
-malade,4,santé,Malade,مَرِيض,,Sick,Enfermo,,,生病,shēngbìng,,,,,,,,,
-ami,5,personnes,Ami,صَدِيق,,Friend,Amigo,,,朋友,péngyou,,,,,,,,,
-enfant,5,personnes,Enfant,طِفْل,,Child,Niño o niña,,,孩子,háizi,,,,,,,,,
-homme,5,personnes,Homme,رَجُل,,Man,Hombre,,,男人,nánrén,,,,,,,,,
-femme,5,personnes,Femme,اِمْرَأَة,,Woman,Mujer,,,女人,nǚrén,,,,,,,,,
-ville,5,lieux,Ville,مَدِينَة,,City,Ciudad,,,城市,chéngshì,,,,,,,,,
-village,5,lieux,Village,قَرْيَة,,Village,Pueblo,,,村子,cūnzi,,,,,,,,,
-route,5,lieux,Route,طَرِيق,,Road,Camino,,,路,lù,,,,,,,,,
-voiture,5,lieux,Voiture,سَيَّارَة,,Car,Coche,,,汽车,qìchē,,,,,,,,,
-argent,5,travail,Argent,مَال,,Money,Dinero,,,钱,qián,,,,,,,,,
-travail,5,travail,Travail,عَمَل,,Work,Trabajo,,,工作,gōngzuò,,,,,,,,,
-education,5,école,Éducation,تَعْلِيم,,Education,Educación,,,教育,jiàoyù,,,,,,,,,
-avenir,5,temps,Avenir,مُسْتَقْبَل,,Future,Futuro,,,未来,wèilái,,,,,,,,,
-jour,6,temps,Jour,يَوْم,,Day,Día,,,天,tiān,,,,,,,,,
-nuit,6,temps,Nuit,لَيْل,,Night,Noche,,,夜晚,yèwǎn,,,,,,,,,
-aujourdhui,6,temps,Aujourd'hui,اليَوْم,,Today,Hoy,,,今天,jīntiān,,,,,,,,,
-demain,6,temps,Demain,غَدًا,,Tomorrow,Mañana,,,明天,míngtiān,,,,,,,,,
-hier,6,temps,Hier,أَمْس,,Yesterday,Ayer,,,昨天,zuótiān,,,,,,,,,
-maintenant,6,temps,Maintenant,الآنَ,ذَرْكْ,Now,Ahora,dhark,Hassaniya à faire valider,现在,xiànzài,,,,,,,,,
-ou,6,questions,Où ?,أَيْنَ؟,,Where?,¿Dónde?,,,哪里？,nǎlǐ?,,,,,,,,,
-quand,6,questions,Quand ?,مَتَى؟,,When?,¿Cuándo?,,,什么时候？,shénme shíhou?,,,,,,,,,
-pourquoi,6,questions,Pourquoi ?,لِمَاذَا؟,,Why?,¿Por qué?,,,为什么？,wèishénme?,,,,,,,,,
-comment,6,questions,Comment ?,كَيْفَ؟,,How?,¿Cómo?,,,怎么？,zěnme?,,,,,,,,,
-je,6,pronoms,Je / Moi,أَنَا,,I / Me,Yo,,,我,wǒ,,,,,,,,,
-tu,6,pronoms,Tu / Toi,أَنْتَ,,You,Tú,,,你,nǐ,,,,,,,,,
-nous,6,pronoms,Nous,نَحْنُ,,We,Nosotros,,,我们,wǒmen,,,,,,,,,
-il-a-ecrit,7,verbes,Il a écrit,كَتَبَ,,He wrote,Él escribió,,,他写了,tā xiě le,,,,,,,,,
-il-a-lu,7,verbes,Il a lu,قَرَأَ,,He read,Él leyó,,,他读了,tā dú le,,,,,,,,,
-il-a-mange,7,verbes,Il a mangé,أَكَلَ,,He ate,Él comió,,,他吃了,tā chī le,,,,,,,,,
-il-a-bu,7,verbes,Il a bu,شَرِبَ,,He drank,Él bebió,,,他喝了,tā hē le,,,,,,,,,
-il-est-alle,7,verbes,Il est allé,ذَهَبَ,,He went,Él fue,,,他去了,tā qù le,,,,,,,,,
-il-a-dormi,7,verbes,Il a dormi,نَامَ,,He slept,Él durmió,,,他睡了,tā shuì le,,,,,,,,,
-il-a-appris,7,verbes,Il a appris,تَعَلَّمَ,,He learned,Él aprendió,,,他学了,tā xué le,,,,,,,,,
-il-a-compris,7,verbes,Il a compris,فَهِمَ,,He understood,Él entendió,,,他明白了,tā míngbai le,,,,,,,,,
-il-a-ouvert,7,verbes,Il a ouvert,فَتَحَ,,He opened,Él abrió,,,他打开了,tā dǎkāi le,,,,,,,,,
-il-sest-assis,7,verbes,Il s'est assis,جَلَسَ,,He sat down,Él se sentó,,,他坐下了,tā zuòxià le,,,,,,,,,
+nourriture,4,nourriture,Nourriture,طَعَام,,Food,Comida,,,食物,shíwù,,,,La nourriture est prête.,الطَّعَامُ جَاهِزٌ.,The food is ready.,La comida está lista.,食物准备好了。,shíwù zhǔnbèi hǎo le.
+riz,4,nourriture,Riz,أَرُزّ,,Rice,Arroz,,,米饭,mǐfàn,,,,Nous mangeons du riz avec du poisson.,نَأْكُلُ الأَرُزَّ مَعَ السَّمَكِ.,We eat rice with fish.,Comemos arroz con pescado.,我们吃米饭和鱼。,wǒmen chī mǐfàn hé yú.
+lait,4,nourriture,Lait,حَلِيب,,Milk,Leche,,,牛奶,niúnǎi,,,,L'enfant boit du lait.,الطِّفْلُ يَشْرَبُ الحَلِيبَ.,The child drinks milk.,El niño bebe leche.,孩子喝牛奶。,háizi hē niúnǎi.
+poisson,4,nourriture,Poisson,سَمَك,,Fish,Pescado,,,鱼,yú,,,,Le poisson vient de la mer.,السَّمَكُ يَأْتِي مِنَ البَحْرِ.,The fish comes from the sea.,El pescado viene del mar.,鱼来自大海。,yú láizì dàhǎi.
+viande,4,nourriture,Viande,لَحْم,,Meat,Carne,,,肉,ròu,,,,La viande coûte cher.,اللَّحْمُ غَالٍ.,Meat is expensive.,La carne es cara.,肉很贵。,ròu hěn guì.
+the,4,nourriture,Thé,شَاي,أَتَايْ,Tea,Té,atâye,Hassaniya à faire valider,茶,chá,,,,Nous buvons trois verres de thé.,نَشْرَبُ ثَلَاثَةَ كُؤُوسٍ مِنَ الشَّايِ.,We drink three glasses of tea.,Tomamos tres vasos de té.,我们喝三杯茶。,wǒmen hē sān bēi chá.
+medecin,4,santé,Médecin,طَبِيب,,Doctor,Médico,,,医生,yīshēng,,,,Le médecin soigne les malades.,الطَّبِيبُ يُعَالِجُ المَرْضَى.,The doctor treats the sick.,El médico cura a los enfermos.,医生给病人看病。,yīshēng gěi bìngrén kànbìng.
+hopital,4,santé,Hôpital,مُسْتَشْفَى,,Hospital,Hospital,,,医院,yīyuàn,,,,L'hôpital est près du marché.,المُسْتَشْفَى قَرِيبٌ مِنَ السُّوقِ.,The hospital is near the market.,El hospital está cerca del mercado.,医院在市场附近。,yīyuàn zài shìchǎng fùjìn.
+medicament,4,santé,Médicament,دَوَاء,,Medicine,Medicamento,,,药,yào,,,,Prends ce médicament le matin.,خُذْ هَذَا الدَّوَاءَ فِي الصَّبَاحِ.,Take this medicine in the morning.,Toma este medicamento por la mañana.,早上吃这个药。,zǎoshang chī zhège yào.
+malade,4,santé,Malade,مَرِيض,,Sick,Enfermo,,,生病,shēngbìng,,,,Mon frère est malade aujourd'hui.,أَخِي مَرِيضٌ اليَوْمَ.,My brother is sick today.,Mi hermano está enfermo hoy.,我哥哥今天生病了。,wǒ gēge jīntiān shēngbìng le.
+ami,5,personnes,Ami,صَدِيق,,Friend,Amigo,,,朋友,péngyou,,,,Ahmed est mon ami.,أَحْمَدُ صَدِيقِي.,Ahmed is my friend.,Ahmed es mi amigo.,艾哈迈德是我的朋友。,Àihāmàidé shì wǒ de péngyou.
+enfant,5,personnes,Enfant,طِفْل,,Child,Niño o niña,,,孩子,háizi,,,,L'enfant joue dehors.,الطِّفْلُ يَلْعَبُ فِي الخَارِجِ.,The child is playing outside.,El niño juega fuera.,孩子在外面玩。,háizi zài wàimiàn wán.
+homme,5,personnes,Homme,رَجُل,,Man,Hombre,,,男人,nánrén,,,,Cet homme est enseignant.,هَذَا الرَّجُلُ مُعَلِّمٌ.,This man is a teacher.,Este hombre es profesor.,这个男人是老师。,zhège nánrén shì lǎoshī.
+femme,5,personnes,Femme,اِمْرَأَة,,Woman,Mujer,,,女人,nǚrén,,,,Cette femme travaille à l'hôpital.,هَذِهِ المَرْأَةُ تَعْمَلُ فِي المُسْتَشْفَى.,This woman works at the hospital.,Esta mujer trabaja en el hospital.,这个女人在医院工作。,zhège nǚrén zài yīyuàn gōngzuò.
+ville,5,lieux,Ville,مَدِينَة,,City,Ciudad,,,城市,chéngshì,,,,Nouakchott est une grande ville.,نُوَاكْشُوط مَدِينَةٌ كَبِيرَةٌ.,Nouakchott is a big city.,Nuakchot es una ciudad grande.,努瓦克肖特是一个大城市。,Nǔwǎkèxiàotè shì yí ge dà chéngshì.
+village,5,lieux,Village,قَرْيَة,,Village,Pueblo,,,村子,cūnzi,,,,Mes grands-parents vivent au village.,جَدِّي وَجَدَّتِي يَعِيشَانِ فِي القَرْيَةِ.,My grandparents live in the village.,Mis abuelos viven en el pueblo.,我的爷爷奶奶住在村子里。,wǒ de yéye nǎinai zhù zài cūnzi lǐ.
+route,5,lieux,Route,طَرِيق,,Road,Camino,,,路,lù,,,,La route est longue.,الطَّرِيقُ طَوِيلٌ.,The road is long.,El camino es largo.,路很长。,lù hěn cháng.
+voiture,5,lieux,Voiture,سَيَّارَة,,Car,Coche,,,汽车,qìchē,,,,Mon père a une voiture blanche.,لِأَبِي سَيَّارَةٌ بَيْضَاءُ.,My father has a white car.,Mi padre tiene un coche blanco.,我爸爸有一辆白色的汽车。,wǒ bàba yǒu yí liàng báisè de qìchē.
+argent,5,travail,Argent,مَال,,Money,Dinero,,,钱,qián,,,,J'économise mon argent.,أَدَّخِرُ مَالِي.,I save my money.,Ahorro mi dinero.,我存钱。,wǒ cún qián.
+travail,5,travail,Travail,عَمَل,,Work,Trabajo,,,工作,gōngzuò,,,,Mon travail commence tôt.,عَمَلِي يَبْدَأُ مُبَكِّرًا.,My work starts early.,Mi trabajo empieza temprano.,我的工作很早开始。,wǒ de gōngzuò hěn zǎo kāishǐ.
+education,5,école,Éducation,تَعْلِيم,,Education,Educación,,,教育,jiàoyù,,,,L'éducation est un droit.,التَّعْلِيمُ حَقٌّ.,Education is a right.,La educación es un derecho.,教育是一种权利。,jiàoyù shì yì zhǒng quánlì.
+avenir,5,temps,Avenir,مُسْتَقْبَل,,Future,Futuro,,,未来,wèilái,,,,Je prépare mon avenir.,أُحَضِّرُ لِمُسْتَقْبَلِي.,I am preparing my future.,Preparo mi futuro.,我在为未来做准备。,wǒ zài wèi wèilái zuò zhǔnbèi.
+jour,6,temps,Jour,يَوْم,,Day,Día,,,天,tiān,,,,Il y a sept jours dans une semaine.,فِي الأُسْبُوعِ سَبْعَةُ أَيَّامٍ.,There are seven days in a week.,Hay siete días en una semana.,一个星期有七天。,yí ge xīngqī yǒu qī tiān.
+nuit,6,temps,Nuit,لَيْل,,Night,Noche,,,夜晚,yèwǎn,,,,"La nuit, le désert est froid.",فِي اللَّيْلِ تَكُونُ الصَّحْرَاءُ بَارِدَةً.,"At night, the desert is cold.","De noche, el desierto está frío.",夜晚，沙漠很冷。,"yèwǎn, shāmò hěn lěng."
+aujourdhui,6,temps,Aujourd'hui,اليَوْم,,Today,Hoy,,,今天,jīntiān,,,,"Aujourd'hui, il fait beau.",الجَوُّ جَمِيلٌ اليَوْمَ.,The weather is nice today.,Hoy hace buen tiempo.,今天天气很好。,jīntiān tiānqì hěn hǎo.
+demain,6,temps,Demain,غَدًا,,Tomorrow,Mañana,,,明天,míngtiān,,,,"Demain, je vais au marché.",غَدًا أَذْهَبُ إِلَى السُّوقِ.,"Tomorrow, I am going to the market.",Mañana voy al mercado.,明天我去市场。,míngtiān wǒ qù shìchǎng.
+hier,6,temps,Hier,أَمْس,,Yesterday,Ayer,,,昨天,zuótiān,,,,"Hier, j'ai lu un livre.",أَمْسِ قَرَأْتُ كِتَابًا.,"Yesterday, I read a book.",Ayer leí un libro.,昨天我看了一本书。,zuótiān wǒ kàn le yì běn shū.
+maintenant,6,temps,Maintenant,الآنَ,ذَرْكْ,Now,Ahora,dhark,Hassaniya à faire valider,现在,xiànzài,,,,Je suis à la maison maintenant.,أَنَا فِي البَيْتِ الآنَ.,I am at home now.,Ahora estoy en casa.,我现在在家。,wǒ xiànzài zài jiā.
+ou,6,questions,Où ?,أَيْنَ؟,,Where?,¿Dónde?,,,哪里？,nǎlǐ?,,,,Où est le marché ?,أَيْنَ السُّوقُ؟,Where is the market?,¿Dónde está el mercado?,市场在哪里？,shìchǎng zài nǎlǐ?
+quand,6,questions,Quand ?,مَتَى؟,,When?,¿Cuándo?,,,什么时候？,shénme shíhou?,,,,Quand commence la leçon ?,مَتَى يَبْدَأُ الدَّرْسُ؟,When does the lesson start?,¿Cuándo empieza la lección?,什么时候上课？,shénme shíhou shàngkè?
+pourquoi,6,questions,Pourquoi ?,لِمَاذَا؟,,Why?,¿Por qué?,,,为什么？,wèishénme?,,,,Pourquoi es-tu en retard ?,لِمَاذَا تَأَخَّرْتَ؟,Why are you late?,¿Por qué llegas tarde?,你为什么迟到？,nǐ wèishénme chídào?
+comment,6,questions,Comment ?,كَيْفَ؟,,How?,¿Cómo?,,,怎么？,zěnme?,,,,Comment vas-tu à l'école ?,كَيْفَ تَذْهَبُ إِلَى المَدْرَسَةِ؟,How do you go to school?,¿Cómo vas a la escuela?,你怎么去学校？,nǐ zěnme qù xuéxiào?
+je,6,pronoms,Je / Moi,أَنَا,,I / Me,Yo,,,我,wǒ,,,,Je suis élève.,أَنَا طَالِبٌ.,I am a pupil.,Yo soy alumno.,我是学生。,wǒ shì xuésheng.
+tu,6,pronoms,Tu / Toi,أَنْتَ,,You,Tú,,,你,nǐ,,,,Tu es mon ami.,أَنْتَ صَدِيقِي.,You are my friend.,Tú eres mi amigo.,你是我的朋友。,nǐ shì wǒ de péngyou.
+nous,6,pronoms,Nous,نَحْنُ,,We,Nosotros,,,我们,wǒmen,,,,Nous apprenons ensemble.,نَحْنُ نَتَعَلَّمُ مَعًا.,We learn together.,Nosotros aprendemos juntos.,我们一起学习。,wǒmen yìqǐ xuéxí.
+il-a-ecrit,7,verbes,Il a écrit,كَتَبَ,,He wrote,Él escribió,,,他写了,tā xiě le,,,,Il a écrit une lettre.,كَتَبَ رِسَالَةً.,He wrote a letter.,Él escribió una carta.,他写了一封信。,tā xiě le yì fēng xìn.
+il-a-lu,7,verbes,Il a lu,قَرَأَ,,He read,Él leyó,,,他读了,tā dú le,,,,Il a lu le journal.,قَرَأَ الجَرِيدَةَ.,He read the newspaper.,Él leyó el periódico.,他读了报纸。,tā dú le bàozhǐ.
+il-a-mange,7,verbes,Il a mangé,أَكَلَ,,He ate,Él comió,,,他吃了,tā chī le,,,,Il a mangé du riz.,أَكَلَ الأَرُزَّ.,He ate rice.,Él comió arroz.,他吃了米饭。,tā chī le mǐfàn.
+il-a-bu,7,verbes,Il a bu,شَرِبَ,,He drank,Él bebió,,,他喝了,tā hē le,,,,Il a bu du thé.,شَرِبَ الشَّايَ.,He drank tea.,Él bebió té.,他喝了茶。,tā hē le chá.
+il-est-alle,7,verbes,Il est allé,ذَهَبَ,,He went,Él fue,,,他去了,tā qù le,,,,Il est allé à l'école.,ذَهَبَ إِلَى المَدْرَسَةِ.,He went to school.,Él fue a la escuela.,他去了学校。,tā qù le xuéxiào.
+il-a-dormi,7,verbes,Il a dormi,نَامَ,,He slept,Él durmió,,,他睡了,tā shuì le,,,,Il a dormi sous la tente.,نَامَ فِي الخَيْمَةِ.,He slept in the tent.,Él durmió en la tienda.,他在帐篷里睡了。,tā zài zhàngpeng lǐ shuì le.
+il-a-appris,7,verbes,Il a appris,تَعَلَّمَ,,He learned,Él aprendió,,,他学了,tā xué le,,,,Il a appris à lire.,تَعَلَّمَ القِرَاءَةَ.,He learned to read.,Él aprendió a leer.,他学会了阅读。,tā xuéhuì le yuèdú.
+il-a-compris,7,verbes,Il a compris,فَهِمَ,,He understood,Él entendió,,,他明白了,tā míngbai le,,,,Il a compris la leçon.,فَهِمَ الدَّرْسَ.,He understood the lesson.,Él entendió la lección.,他明白了课文。,tā míngbai le kèwén.
+il-a-ouvert,7,verbes,Il a ouvert,فَتَحَ,,He opened,Él abrió,,,他打开了,tā dǎkāi le,,,,Il a ouvert la porte.,فَتَحَ البَابَ.,He opened the door.,Él abrió la puerta.,他打开了门。,tā dǎkāi le mén.
+il-sest-assis,7,verbes,Il s'est assis,جَلَسَ,,He sat down,Él se sentó,,,他坐下了,tā zuòxià le,,,,Il s'est assis sous l'arbre.,جَلَسَ تَحْتَ الشَّجَرَةِ.,He sat down under the tree.,Él se sentó bajo el árbol.,他坐在树下。,tā zuò zài shù xià.
 salam,8,salutations,Bonjour (la paix soit sur vous),السَّلَامُ عَلَيْكُمْ,,Hello (peace be upon you),Hola (la paz sea con ustedes),,,愿你平安,yuàn nǐ píng'ān,,,,,,,,,
-bonjour-matin,8,salutations,Bonjour (le matin),صَبَاحُ الخَيْر,,Good morning,Buenos días,,,早上好,zǎoshang hǎo,,,,,,,,,
-bonsoir,8,salutations,Bonsoir,مَسَاءُ الخَيْر,,Good evening,Buenas tardes,,,晚上好,wǎnshang hǎo,,,,,,,,,
-au-revoir,8,salutations,Au revoir,إِلَى اللِّقَاء,,Goodbye,Adiós,,,再见,zàijiàn,,,,,,,,,
+bonjour-matin,8,salutations,Bonjour (le matin),صَبَاحُ الخَيْر,,Good morning,Buenos días,,,早上好,zǎoshang hǎo,,,,"Bonjour, as-tu bien dormi ?",صَبَاحُ الخَيْرِ، هَلْ نِمْتَ جَيِّدًا؟,"Good morning, did you sleep well?","Buenos días, ¿dormiste bien?",早上好，你睡得好吗？,"zǎoshang hǎo, nǐ shuì de hǎo ma?"
+bonsoir,8,salutations,Bonsoir,مَسَاءُ الخَيْر,,Good evening,Buenas tardes,,,晚上好,wǎnshang hǎo,,,,"Bonsoir, bienvenue chez nous.",مَسَاءُ الخَيْرِ، أَهْلًا بِكُمْ فِي بَيْتِنَا.,"Good evening, welcome to our home.","Buenas tardes, bienvenidos a casa.",晚上好，欢迎来我们家。,"wǎnshang hǎo, huānyíng lái wǒmen jiā."
+au-revoir,8,salutations,Au revoir,إِلَى اللِّقَاء,,Goodbye,Adiós,,,再见,zàijiàn,,,,"Au revoir, à demain !",إِلَى اللِّقَاءِ، أَرَاكَ غَدًا!,"Goodbye, see you tomorrow!","¡Adiós, hasta mañana!",再见，明天见！,"zàijiàn, míngtiān jiàn!"
 comment-vas-tu,8,salutations,Comment vas-tu ?,كَيْفَ حَالُكَ؟,اشْحَالَكْ؟,How are you?,¿Cómo estás?,ech-hâlek ?,Hassaniya à faire valider,你好吗？,nǐ hǎo ma?,,,,,,,,,
-je-vais-bien,8,salutations,Je vais bien,أَنَا بِخَيْر,لَبَاسْ,I'm fine,Estoy bien,lâbâs,Hassaniya à faire valider,我很好,wǒ hěn hǎo,,,,,,,,,
+je-vais-bien,8,salutations,Je vais bien,أَنَا بِخَيْر,لَبَاسْ,I'm fine,Estoy bien,lâbâs,Hassaniya à faire valider,我很好,wǒ hěn hǎo,,,,"Je vais bien, merci.",أَنَا بِخَيْرٍ، شُكْرًا.,"I'm fine, thank you.","Estoy bien, gracias.",我很好，谢谢。,"wǒ hěn hǎo, xièxie."
 bien-grace-a-dieu,8,salutations,"Bien, grâce à Dieu",الحَمْدُ لِلَّه,الحَمْدُ لِلَّه,"Fine, thank God","Bien, gracias a Dios",el-hamdou lillâh,Hassaniya à faire valider,很好，感谢真主,"hěn hǎo, gǎnxiè Zhēnzhǔ",,,,,,,,,
 comment-tappelles-tu,8,présentation,Comment t'appelles-tu ?,مَا اسْمُكَ؟,,What's your name?,¿Cómo te llamas?,,,你叫什么名字？,nǐ jiào shénme míngzi?,,,,,,,,,
 je-mappelle-ahmed,8,présentation,Je m'appelle Ahmed,اِسْمِي أَحْمَد,,My name is Ahmed,Me llamo Ahmed,,,我叫艾哈迈德,wǒ jiào Àihāmàidé,,,,,,,,,
 quel-age,8,présentation,Quel âge as-tu ?,كَمْ عُمْرُكَ؟,,How old are you?,¿Cuántos años tienes?,,,你几岁了？,nǐ jǐ suì le?,,,,,,,,,
-sil-te-plait,8,politesse,S'il te plaît,مِنْ فَضْلِكَ,,Please,Por favor,,,请,qǐng,,,,,,,,,
+sil-te-plait,8,politesse,S'il te plaît,مِنْ فَضْلِكَ,,Please,Por favor,,,请,qǐng,,,,"Un verre d'eau, s'il te plaît.",كَأْسَ مَاءٍ مِنْ فَضْلِكَ.,"A glass of water, please.","Un vaso de agua, por favor.",请给我一杯水。,qǐng gěi wǒ yì bēi shuǐ.
 je-ten-prie,8,politesse,Je t'en prie / Entre,تَفَضَّلْ,تْفَضَّلْ,"Please, come in",Adelante,tfaddal,Hassaniya à faire valider,请进,qǐng jìn,,,,,,,,,
 je-ne-comprends-pas,8,échanger,Je ne comprends pas,لَا أَفْهَمُ,,I don't understand,No entiendo,,,我不明白,wǒ bù míngbai,,,,,,,,,
 je-ne-sais-pas,8,échanger,Je ne sais pas,لَا أَعْرِفُ,مَا نَعْرَفْ,I don't know,No sé,mâ na'raf,Hassaniya à faire valider,我不知道,wǒ bù zhīdào,,,,,,,,,
 quest-ce-que-cest,8,échanger,Qu'est-ce que c'est ?,مَا هَذَا؟,شِنْهُو؟,What is it?,¿Qué es?,chnhou ?,Hassaniya à faire valider,这是什么？,zhè shì shénme?,,,,,,,,,
 ou-est-lecole,8,échanger,Où est l'école ?,أَيْنَ المَدْرَسَةُ؟,,Where is the school?,¿Dónde está la escuela?,,,学校在哪里？,xuéxiào zài nǎlǐ?,,,,,,,,,
-je-veux,8,échanger,Je veux,أُرِيدُ,نَبْغِي,I want,Quiero,nabghi,Hassaniya à faire valider,我想要,wǒ xiǎng yào,,,,,,,,,
-je-taime,8,sentiments,Je t'aime,أُحِبُّكَ,نَبْغِيكْ,I love you,Te quiero,nabghîk,Hassaniya à faire valider,我爱你,wǒ ài nǐ,,,,,,,,,
+je-veux,8,échanger,Je veux,أُرِيدُ,نَبْغِي,I want,Quiero,nabghi,Hassaniya à faire valider,我想要,wǒ xiǎng yào,,,,Je veux du thé.,أُرِيدُ شَايًا.,I want some tea.,Quiero té.,我想要茶。,wǒ xiǎng yào chá.
+je-taime,8,sentiments,Je t'aime,أُحِبُّكَ,نَبْغِيكْ,I love you,Te quiero,nabghîk,Hassaniya à faire valider,我爱你,wǒ ài nǐ,,,,"Je t'aime, maman.",أُحِبُّكِ يَا أُمِّي.,"I love you, Mum.","Te quiero, mamá.",妈妈，我爱你。,"māma, wǒ ài nǐ."
 jaime-la-lecture,8,sentiments,J'aime la lecture,أُحِبُّ القِرَاءَةَ,,I like reading,Me gusta leer,,,我喜欢阅读,wǒ xǐhuan yuèdú,,,,,,,,,
 phrase-ecole,9,phrases,Je vais à l'école chaque jour,أَنَا أَذْهَبُ إِلَى المَدْرَسَةِ كُلَّ يَوْمٍ,,I go to school every day,Voy a la escuela todos los días,,,我每天去学校,wǒ měitiān qù xuéxiào,,,,,,,,,
 phrase-livre,9,phrases,Le livre est sur la table,الكِتَابُ عَلَى الطَّاوِلَةِ,,The book is on the table,El libro está sobre la mesa,,,书在桌子上,shū zài zhuōzi shang,,,,,,,,,
