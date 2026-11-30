@@ -119,7 +119,7 @@ const ROUTES = {
 /* Les règles du jeu, les mêmes partout */
 const REGLES = {
   questions: 10,        // questions par niveau
-  pointsParBonne: 2, pointsRevision: 1,    // 10 questions x 2 points = une note sur 20
+  pointsParBonne: 2, pointsRevision: 1, pointsLivre: 5,    // 10 questions x 2 points = une note sur 20
   moyenne: 12,          // note à obtenir pour ouvrir le niveau suivant
   etoiles: [12, 16, 18],// 1 étoile dès 12/20, 2 dès 16/20, 3 dès 18/20
   bonusJour: 5,         // points en plus pour le premier niveau joué chaque jour
@@ -168,7 +168,9 @@ function enObjets(lignes) {
 async function chargerContenu() {
   const lire = (f) => fetch("contenu/" + f).then((r) => { if (!r.ok) throw new Error(f); return r.text(); });
   // astuces.csv est facultatif : s'il manque, l'application marche quand même, sans astuces
-  const [texteMots, texteNiveaux, texteAstuces] = await Promise.all([lire("mots.csv"), lire("niveaux.csv"), lire("astuces.csv").catch(() => "")]);
+  const [texteMots, texteNiveaux, texteAstuces, texteHistoires, texteDialogues] = await Promise.all([
+    lire("mots.csv"), lire("niveaux.csv"), lire("astuces.csv").catch(() => ""),
+    lire("histoires.csv").catch(() => ""), lire("dialogues.csv").catch(() => "")]);
 
   const mots = enObjets(lireCSV(texteMots))
     .filter((m) => m.id)
@@ -186,5 +188,18 @@ async function chargerContenu() {
   // Les astuces : une par langue apprise et par niveau, écrite dans chaque langue d'interface
   const astuces = texteAstuces ? enObjets(lireCSV(texteAstuces)).map((x) => ({ ...x, niveau: Number(x.niveau) })) : [];
 
-  return { mots, niveaux, astuces };
+  // La bibliothèque : une ligne par phrase, regroupées par histoire (ou par dialogue), dans l'ordre
+  const grouper = (texte, cle) => {
+    const groupes = new Map();
+    (texte ? enObjets(lireCSV(texte)) : []).forEach((l) => {
+      if (!l[cle]) return;
+      if (!groupes.has(l[cle])) groupes.set(l[cle], { id: l[cle], etape: Number(l.etape) || 1, lignes: [] });
+      groupes.get(l[cle]).lignes.push({ ...l, ordre: Number(l.ordre) });
+    });
+    return [...groupes.values()].map((g) => { g.lignes.sort((x, y) => x.ordre - y.ordre); return g; });
+  };
+  const histoires = grouper(texteHistoires, "histoire");
+  const dialogues = grouper(texteDialogues, "dialogue");
+
+  return { mots, niveaux, astuces, histoires, dialogues };
 }
