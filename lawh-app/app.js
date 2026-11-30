@@ -17,8 +17,8 @@
   const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) || defaut; } catch (e) { return defaut; } };
   const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) {} };
 
-  // Le profil de l'élève : sa langue, son prénom, ses points, sa série, ses attestations, ses erreurs
-  const PROFIL_VIDE = { langue: null, prenom: "", points: 0, serie: { n: 0, dernier: null }, jour: { date: null, fait: 0 }, attestations: [], erreurs: {}, apprend: null };
+  // Le profil de l'élève : sa langue, son prénom, ses points, sa série, ses attestations, ses boîtes de révision
+  const PROFIL_VIDE = { langue: null, prenom: "", points: 0, serie: { n: 0, dernier: null }, jour: { date: null, fait: 0 }, attestations: [], boites: null, apprend: null };
   let profil = Object.assign({}, PROFIL_VIDE, lire("lawh-profil", {}));
   // Les meilleures notes, par paire de langues : notes["fr>en"] = { 1: 18, 2: 14 }
   let notes = lire("lawh-notes", {});
@@ -67,18 +67,24 @@
   const serie = () => ([aujourdhui(), hier()].includes(profil.serie.dernier) ? profil.serie.n : 0);
   const objectifFait = () => profil.jour.date === aujourdhui() && profil.jour.fait >= 1;
 
-  // Appelée à la fin de chaque niveau : met à jour la note, les points, la série
-  function enregistrerPartie(a, n, note) {
-    const ancienne = noteDe(a, n);
-    notes[cle(a)] = notes[cle(a)] || {};
-    notes[cle(a)][n.niveau] = Math.max(ancienne ?? 0, note);
-    const gain = Math.max(0, note - (ancienne ?? 0));        // on ne gagne que ce qu'on améliore
+  // Un niveau ou une révision terminés aujourd'hui : objectif du jour et série de jours. Renvoie le bonus du jour.
+  function compterJournee() {
     let bonus = 0;
     if (profil.jour.date !== aujourdhui()) { bonus = REGLES.bonusJour; profil.jour = { date: aujourdhui(), fait: 0 }; }
     profil.jour.fait++;
     if (profil.serie.dernier !== aujourdhui()) {
       profil.serie = { n: profil.serie.dernier === hier() ? profil.serie.n + 1 : 1, dernier: aujourdhui() };
     }
+    return bonus;
+  }
+
+  // Appelée à la fin de chaque niveau : met à jour la note, les points, la série
+  function enregistrerPartie(a, n, note) {
+    const ancienne = noteDe(a, n);
+    notes[cle(a)] = notes[cle(a)] || {};
+    notes[cle(a)][n.niveau] = Math.max(ancienne ?? 0, note);
+    const gain = Math.max(0, note - (ancienne ?? 0));        // on ne gagne que ce qu'on améliore
+    const bonus = compterJournee();
     profil.points += gain + bonus;
     // Attestation : si l'étape de ce niveau vient d'être terminée
     const e = ETAPES.find((x) => x.num === n.etape);
@@ -91,10 +97,51 @@
     return { gain, bonus, nouvelle };
   }
 
-  // Les erreurs à revoir, par paire de langues
-  const erreurs = (a) => (profil.erreurs[cle(a)] = profil.erreurs[cle(a)] || []);
-  const noterErreur = (a, id) => { const l = erreurs(a); if (!l.includes(id)) l.push(id); };
-  const oublierErreur = (a, id) => { profil.erreurs[cle(a)] = erreurs(a).filter((x) => x !== id); };
+  /* ================= 3 bis. LA RÉVISION ESPACÉE : LES 5 BOÎTES =================
+     Chaque mot appris est rangé dans une boîte, pour chaque paire de langues :
+       boîte 1 → revient le lendemain, 2 → dans 3 jours, 3 → dans 1 semaine, 4 → dans 1 mois, 5 → maîtrisé.
+     - Les niveaux font ENTRER les mots (en boîte 1).
+     - La révision du jour les fait MONTER : bonne réponse = boîte suivante.
+     - Une mauvaise réponse, n'importe où, renvoie le mot en boîte 1, à revoir dès aujourd'hui.
+     profil.boites["fr>en"] = { "12": { b: 2, quand: "2026-12-03" }, ... }  (quand = date du prochain passage) */
+  const INTERVALLES = [1, 3, 7, 30];   // en jours, pour les boîtes 1 à 4
+  const MAITRISE = 5;                  // la 5e boîte : le mot est maîtrisé
+  const dansJours = (j) => { const d = new Date(); d.setDate(d.getDate() + j); return jourTexte(d); };
+  const boites = (a) => { profil.boites = profil.boites || {}; return (profil.boites[cle(a)] = profil.boites[cle(a)] || {}); };
+  // Les mots à revoir aujourd'hui : les plus fragiles (petite boîte) d'abord
+  const aRevoir = (a) => { const b = boites(a), auj = aujourdhui();
+    return MOTS.filter((m) => b[m.id] && b[m.id].b < MAITRISE && b[m.id].quand <= auj && utilisable(m, a))
+      .sort((x, y) => b[x.id].b - b[y.id].b || (b[x.id].quand < b[y.id].quand ? -1 : 1)); };
+  // Combien de mots dans chaque boîte : [boîte 1, 2, 3, 4, maîtrisés]
+  const repartition = (a) => { const b = boites(a), r = [0, 0, 0, 0, 0]; MOTS.forEach((m) => { if (b[m.id] && utilisable(m, a)) r[b[m.id].b - 1]++; }); return r; };
+  const maitrises = (a) => repartition(a)[MAITRISE - 1];
+
+  // Après chaque réponse : ranger le mot dans la bonne boîte
+  function noterReponse(a, id, bon, revision) {
+    const b = boites(a), x = b[id];
+    if (!bon) { b[id] = { b: 1, quand: aujourdhui() }; return; }                // raté : retour en boîte 1
+    if (!x) { b[id] = { b: 1, quand: dansJours(INTERVALLES[0]) }; return; }  // nouveau mot : boîte 1, à demain
+    if (!revision || x.b >= MAITRISE || x.quand > aujourdhui()) return;      // seule la révision fait monter
+    const n = x.b + 1;
+    b[id] = { b: n, quand: n >= MAITRISE ? null : dansJours(INTERVALLES[n - 1]) };
+  }
+
+  // Une seule fois, pour les élèves qui ont joué avant cette version :
+  // les mots des niveaux déjà joués entrent en boîte 1 (à demain), les anciennes erreurs sont à revoir aujourd'hui.
+  function creerBoites() {
+    if (profil.boites) return;
+    profil.boites = {};
+    Object.keys(notes).forEach((paire) => {
+      const [p, a] = paire.split(">"), b = (profil.boites[paire] = {});
+      MOTS.forEach((m) => { if (notes[paire][m.niveau] != null && m[p] && m[a]) b[m.id] = { b: 1, quand: dansJours(1) }; });
+    });
+    Object.keys(profil.erreurs || {}).forEach((paire) => {
+      const b = (profil.boites[paire] = profil.boites[paire] || {});
+      profil.erreurs[paire].forEach((id) => { b[id] = { b: 1, quand: aujourdhui() }; });
+    });
+    delete profil.erreurs;
+    sauver();
+  }
 
   /* ================= 4. LA VOIX DU TÉLÉPHONE ================= */
   const synth = window.speechSynthesis;
@@ -197,6 +244,24 @@
     const p = pourcentage(code), actif = code === profil.apprend;
     return `<button class="langue${actif ? " active" : ""}" data-act="apprendre" data-c="${code}"><b>${esc(nomL(code))}</b><small class="${classeL(code)}">${p > 0 ? esc(t("pourcent", { p })) : esc(LANGUES[code].natif)}</small></button>`;
   }
+  // La carte « Révision du jour » : les mots à revoir et la répartition dans les 5 boîtes
+  const COULEURS_BOITES = ["#c8553d", "#e07b39", "#d9a441", "#7fa86a", "#2e7d4f"];
+  function carteRevision(a) {
+    const r = repartition(a), total = r.reduce((x, y) => x + y, 0);
+    if (!total) return "";                          // aucun mot appris : pas encore de révision
+    const n = aRevoir(a).length;
+    const barre = r.map((k, i) => k ? `<i style="flex:${k};background:${COULEURS_BOITES[i]}"></i>` : "").join("");
+    const legende = r.map((k, i) => `<span><i style="background:${COULEURS_BOITES[i]}"></i>${i === 4 ? "★" : i + 1} · ${k}</span>`).join("");
+    return `<button class="revision${n ? "" : " fait"}" data-act="revoir"${n ? "" : " disabled"}>
+        <span class="ligne-rev"><span class="rond">${n ? ICONES.revoir : ICONES.ok}</span>
+          <span class="txt"><small>${esc(t("revisionTitre"))} · ${esc(nomL(a))}</small><br>
+          <b>${esc(n ? t(n === 1 ? "motARevoir" : "motsARevoir", { n }) : t("rienARevoir"))}</b></span>
+          ${n ? `<span class="badge">${esc(t("reviser"))}</span>` : ""}</span>
+        <span class="boites" role="img" aria-label="${esc(t("maitrises", { n: r[4] }))}">${barre}</span>
+        <span class="legende">${legende}</span>
+        <small class="maitrise">${ICONES.etoile}${esc(t(r[4] === 1 || (r[4] === 0 && LANGUE_UI === "fr") ? "maitrise1" : "maitrises", { n: r[4] }))}</small>
+      </button>`;
+  }
   function ecranAccueil() {
     const a = profil.apprend && disponible(profil.apprend) ? profil.apprend : null;
     const n = a && niveauActuel(a), e = n && ETAPES.find((x) => x.num === n.etape);
@@ -212,7 +277,7 @@
           <span class="txt"><small style="color:var(--mute)">${esc(t("reprendre"))} · ${esc(nomL(a))}</small><br>
           <b>${n ? esc(t("etapeNiveau", { e: e.num, ville: ville(e, a), n: jouables(a).indexOf(n) + 1 })) : esc(titreRoute(a))}</b>
           <span class="barre" style="display:block"><i style="width:${pourcentage(a)}%;background:${e ? e.couleur : "var(--gold)"}"></i></span></span>
-        </button>` : ""}
+        </button>${carteRevision(a)}` : ""}
         <section class="groupe nat">
           <svg class="deco" aria-hidden="true" width="110" height="70" viewBox="0 0 120 70"><path d="M60 10 a 26 26 0 1 0 22 40 a 21 21 0 1 1 -22 -40z" fill="#f2b705"/><path d="M88 14l2.5 5.5 6 .6-4.5 4 1.3 5.9-5.3-3-5.3 3 1.3-5.9-4.5-4 6-.6z" fill="#f2b705"/></svg>
           <h2>${esc(t("natTitre"))}</h2><p>${esc(t("natSous"))}</p>
@@ -262,7 +327,7 @@
       <div style="position:relative;width:100%;height:${haut}px">${noeuds}</div></div>`;
   }
   function ecranRoute() {
-    const a = profil.apprend, nbErr = erreurs(a).length;
+    const a = profil.apprend;
     let rang = 0;
     const etapes = ETAPES.map((e) => {
       const niv = niveauxEtape(a, e), finie = etapeFinie(a, e), enCours = !finie && niv.some((n) => ouvert(a, n));
@@ -290,7 +355,7 @@
           <button data-act="mode" data-m="comprendre" aria-pressed="${mode === "comprendre"}">${esc(t("modeComprendre"))} · ${esc(nomL(a))} → ${esc(nomL(parle()))}</button>
           <button data-act="mode" data-m="traduire" aria-pressed="${mode === "traduire"}">${esc(t("modeTraduire"))} · ${esc(nomL(parle()))} → ${esc(nomL(a))}</button>
         </div>
-        ${nbErr ? `<button class="btn ghost" data-act="revoir">${ICONES.revoir}${esc(t("revoirErreurs", { n: nbErr }))}</button>` : ""}
+        ${carteRevision(a)}
         ${etapes}
         <section class="arrivee">
           <div class="ligne"><span class="carre">${ICONES.maison}</span><div><div style="font-size:12px;color:var(--wood1)">${esc(t("arrivee"))}</div><div style="font-size:17px;font-weight:700">${esc(t("biblio"))}</div></div></div>
@@ -370,6 +435,8 @@
   /* Les 5 types d'exercices. Les 10 questions d'un niveau vont du plus facile au plus difficile :
      choisir → écouter → relier les paires → écrire avec des lettres → reconstruire une phrase */
   const PLAN = ["choix", "choix", "ecoute", "choix", "paires", "ecoute", "lettres", "lettres", "phrase", "phrase"];
+  // La révision mélange des mots de plusieurs niveaux : pas de paires ni de phrases, mais choisir, écouter et écrire
+  const PLAN_REVISION = ["choix", "ecoute", "lettres", "choix", "lettres", "ecoute", "choix", "lettres", "ecoute", "choix"];
 
   // Découper un mot en « lettres » visibles : une lettre arabe garde ses voyelles, un caractère chinois reste entier
   const lettresDe = (s) => (window.Intl && Intl.Segmenter
@@ -434,7 +501,7 @@
     // Les mots qui ont une phrase vont à la fin, là où sont les exercices de phrase
     mots = mots.filter((m) => !possible("phrase", m, a, liste)).concat(mots.filter((m) => possible("phrase", m, a, liste)));
     const questions = mots.map((m, i) => {
-      let type = revision ? "choix" : (PLAN[i] || "choix");
+      let type = (revision ? PLAN_REVISION[i] : PLAN[i]) || "choix";
       if (type === "phrase" && !possible("phrase", m, a, liste)) type = "lettres";
       if (!possible(type, m, a, liste)) type = "choix";
       return creerQuestion(type, m, a, n, liste);
@@ -524,8 +591,10 @@
   function finir(bon, motsRates) {
     const q = Q.questions[Q.i];
     q.fini = true; q.bon = bon;
-    if (bon) { Q.bonnes++; if (Q.revision) oublierErreur(Q.a, q.m.id); }
-    (motsRates || (bon ? [] : [q.m])).forEach((x) => noterErreur(Q.a, x.id));
+    if (bon) Q.bonnes++;
+    // Ranger chaque mot de la question dans sa boîte (les paires contiennent 5 mots)
+    const rates = motsRates || (bon ? [] : [q.m]);
+    (q.type === "paires" ? q.groupe : [q.m]).forEach((x) => noterReponse(Q.a, x.id, !rates.includes(x), Q.revision));
     sauver();
     if (navigator.vibrate && !bon) navigator.vibrate(120);
     afficher(true);
@@ -557,7 +626,12 @@
   function suivant() {
     Q.i++;
     if (Q.i < Q.questions.length) { afficher(); return; }
-    if (Q.revision) { R = { revision: true, a: Q.a, bonnes: Q.bonnes, total: Q.questions.length }; vue = "resultat"; afficher(); return; }
+    if (Q.revision) {
+      const gain = Q.bonnes * REGLES.pointsRevision, bonus = compterJournee();
+      profil.points += gain + bonus; sauver();
+      R = { revision: true, a: Q.a, bonnes: Q.bonnes, total: Q.questions.length, gain, bonus };
+      vue = "resultat"; afficher(); return;
+    }
     const note = Q.bonnes * REGLES.pointsParBonne;
     const avant = jouables(Q.a);
     const res = enregistrerPartie(Q.a, Q.n, note);
@@ -571,7 +645,8 @@
       return `<div class="corps" style="padding-top:calc(30px + env(safe-area-inset-top));text-align:center">
         <h1 class="titre-page">${esc(t("revisionTitre"))}</h1>
         <p class="lead">${esc(t("revisionFin", { ok: R.bonnes, n: R.total }))}</p>
-        ${erreurs(R.a).length ? `<button class="btn ghost" data-act="revoir">${ICONES.revoir}${esc(t("revoirErreurs", { n: erreurs(R.a).length }))}</button>` : `<p>${esc(t("aucuneErreur"))}</p>`}
+        <div class="stats"><div><b>+${R.gain}</b><span>${esc(t("points"))}</span></div><div><b>+${R.bonus}</b><span>${esc(t("bonusJour"))}</span></div><div><b>${profil.points}</b><span>${esc(t("total"))}</span></div></div>
+        ${carteRevision(R.a)}
         <button class="btn gold large" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button></div>`;
     }
     const e = ETAPES.find((x) => x.num === R.n.etape), ok = R.note >= REGLES.moyenne, k = nbEtoiles(R.note);
@@ -581,7 +656,7 @@
     else if (!suiv) principal = routeFinie(R.a) ? `<button class="btn gold large" data-act="biblio">${esc(t("entrer"))}</button>` : `<button class="btn gold large" data-act="route" data-c="${R.a}">${esc(t("retourRoute"))}</button>`;
     else if (eSuiv.num !== e.num) principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("continuerVers", { ville: ville(eSuiv, R.a) }))}</button>`;
     else principal = `<button class="btn gold large" data-act="jouer" data-n="${suiv.niveau}">${esc(t("niveauSuivant"))}</button>`;
-    const nbErr = erreurs(R.a).length;
+    const nbRev = aRevoir(R.a).length;
     return `<div class="res-haut" style="background:${e.couleur};color:${e.encre}">
         ${ok ? `<svg class="confetti" aria-hidden="true" viewBox="0 0 390 300" preserveAspectRatio="none"><rect x="40" y="40" width="10" height="5" rx="2" fill="#f2b705"/><rect x="320" y="60" width="10" height="5" rx="2" fill="#fffaf0"/><circle cx="80" cy="150" r="4" fill="#fffaf0"/><circle cx="300" cy="170" r="5" fill="#f2b705"/><rect x="345" y="130" width="10" height="5" rx="2" fill="#f2b705"/><rect x="25" y="205" width="10" height="5" rx="2" fill="#fffaf0"/></svg>` : ""}
         <div class="ligne"><span style="font-size:13px;opacity:.85">${esc(t("etapeN", { n: e.num, ville: ville(e, R.a) }))} · ${esc(titreNiveau(R.n))}</span>
@@ -601,7 +676,7 @@
           </button>` : ""}
         ${principal}
         <div class="deux">
-          <button class="btn ghost" data-act="revoir"${nbErr ? "" : " disabled"}>${ICONES.revoir}${esc(t("revoirErreurs", { n: nbErr }))}</button>
+          <button class="btn ghost" data-act="revoir"${nbRev ? "" : " disabled"}>${ICONES.revoir}${esc(t("reviserN", { n: nbRev }))}</button>
           <button class="btn wa" data-act="partager">${ICONES.partage}${esc(t("partager"))}</button>
         </div>
         <button class="lien-discret" style="border:0;background:none" data-act="revoirMots" data-n="${R.n.niveau}">${esc(t("revoirMots"))}</button>
@@ -915,7 +990,7 @@
     if (act === "decPrec") { D.i--; afficher(); return; }
     if (act === "decSuiv") { D.i++; afficher(); return; }
     if (act === "decFin") { marquerDecouvert(D.a, D.n); demarrer(D.a, D.n, motsDuNiveau(D.n, D.a), false); return; }
-    if (act === "revoir") { const a = profil.apprend, l = MOTS.filter((m) => erreurs(a).includes(m.id) && utilisable(m, a)); if (l.length) demarrer(a, null, l.slice(0, REGLES.questions), true); return; }
+    if (act === "revoir") { const a = profil.apprend, l = aRevoir(a).slice(0, REGLES.questions); if (l.length) demarrer(a, null, l, true); return; }
     if (act === "repondre") { repondre(+b.dataset.o); return; }
     if (act === "paire") { toucherPaire(b.dataset.cote, +b.dataset.i); return; }
     if (act === "tuile") { Q.questions[Q.i].saisie.push(+b.dataset.i); afficher(true); return; }
@@ -941,7 +1016,7 @@
     if (act === "effacer") {
       if (!confirmerEffacement) { confirmerEffacement = true; afficher(); return; }
       const langue = profil.langue, prenom = profil.prenom;
-      profil = Object.assign({}, PROFIL_VIDE, { langue, prenom, serie: { n: 0, dernier: null }, jour: { date: null, fait: 0 }, attestations: [], erreurs: {} });
+      profil = Object.assign({}, PROFIL_VIDE, { langue, prenom, serie: { n: 0, dernier: null }, jour: { date: null, fait: 0 }, attestations: [], boites: {} });
       notes = {}; confirmerEffacement = false; sauver(); vue = "accueil"; afficher(); return;
     }
     if (act === "inverser") { [trDe, trVers] = [trVers, trDe]; dernierTexte = sortie.vide ? $("src").value : sortie.texte.split("\n")[0]; sortie = { texte: "", vide: true, badge: "" }; afficher(); return; }
@@ -971,6 +1046,7 @@
   chargerContenu()
     .then((c) => {
       MOTS = c.mots; NIVEAUX = c.niveaux; ASTUCES = c.astuces; construireIndex();
+      if (profil.langue) creerBoites();
       if (profil.apprend && !LANGUES[profil.apprend]) profil.apprend = null;
       vue = profil.langue ? "accueil" : "bienvenue";
       afficher();

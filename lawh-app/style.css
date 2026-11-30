@@ -229,3 +229,19 @@ textarea{width:100%;min-height:120px;border-radius:16px;border:1.5px solid var(-
 .bulle-phrase{background:var(--card);border:1px solid var(--line);border-radius:4px 16px 16px 16px;padding:10px 14px;font-size:18px;font-weight:600;line-height:1.4}
 .zone-phrase{min-height:104px;border-top:2px solid #c4ad80;border-bottom:2px solid #c4ad80;padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
 .zone-phrase .tuile{background:#fff;border:2px solid var(--indigo);box-shadow:none}
+
+/* --- La révision du jour : la carte et les 5 boîtes --- */
+.revision{display:flex;flex-direction:column;gap:8px;width:100%;text-align:start;background:var(--card);border:2px solid var(--gold);border-radius:18px;padding:12px 14px;color:var(--ink)}
+.revision.fait{border:1px solid var(--line);opacity:1}
+.revision .ligne-rev{display:flex;align-items:center;gap:12px}
+.revision .rond{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--gold);color:var(--ink)}
+.revision.fait .rond{background:#2e7d4f;color:#fff}
+.revision .txt{flex:1}.revision .txt small{color:var(--mute)}
+.revision .badge{background:var(--ink);color:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700}
+.revision .boites{display:flex;gap:2px;height:10px;border-radius:99px;overflow:hidden;background:#e8dcc0}
+.revision .boites i{display:block;height:100%}
+.revision .legende{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute)}
+.revision .legende span{display:inline-flex;align-items:center;gap:4px}
+.revision .legende i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.revision .maitrise{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#2e7d4f}
+.revision .maitrise svg{width:16px;height:16px}

@@ -119,7 +119,7 @@ const ROUTES = {
 /* Les règles du jeu, les mêmes partout */
 const REGLES = {
   questions: 10,        // questions par niveau
-  pointsParBonne: 2,    // 10 questions x 2 points = une note sur 20
+  pointsParBonne: 2, pointsRevision: 1,    // 10 questions x 2 points = une note sur 20
   moyenne: 12,          // note à obtenir pour ouvrir le niveau suivant
   etoiles: [12, 16, 18],// 1 étoile dès 12/20, 2 dès 16/20, 3 dès 18/20
   bonusJour: 5,         // points en plus pour le premier niveau joué chaque jour
