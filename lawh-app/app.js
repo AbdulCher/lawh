@@ -528,7 +528,10 @@
   // --- 6.4 Le quiz ---
   // Les deux mauvaises réponses : faciles (autres thèmes) ou difficiles (même thème, même niveau)
   function mauvaisesReponses(a, m, n, lr) {
-    const autres = MOTS.filter((x) => x !== m && utilisable(x, a) && x[lr] !== m[lr]);
+    // Jamais deux bonnes réponses : on écarte les mots qui ont la même traduction que la bonne réponse,
+    // dans une langue ou dans l'autre (ex. pulaar « O diangui » = il a lu ET il a appris)
+    const p = parle(), meme = (x, l) => simplifier(x[l] || "", l) === simplifier(m[l] || "", l);
+    const autres = MOTS.filter((x) => x !== m && utilisable(x, a) && !meme(x, a) && !meme(x, p));
     const groupes = n && n.facile
       ? [autres.filter((x) => x["catégorie"] !== m["catégorie"]), autres]
       : [autres.filter((x) => x["catégorie"] === m["catégorie"]), autres.filter((x) => x.niveau === m.niveau), autres];

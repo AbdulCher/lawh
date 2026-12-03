@@ -183,7 +183,8 @@ async function chargerContenu() {
       etape: Number(n.etape) || 1,
       facile: /^(oui|vrai|true|1)$/i.test(n.facile)
     }))
-    .sort((a, b) => a.niveau - b.niveau);
+    // Ordre du parcours : par étape, puis dans l'ordre des lignes du fichier (un niveau ajouté plus tard peut ainsi prendre place dans son étape)
+    .sort((a, b) => a.etape - b.etape);
 
   // Les astuces : une par langue apprise et par niveau, écrite dans chaque langue d'interface
   const astuces = texteAstuces ? enObjets(lireCSV(texteAstuces)).map((x) => ({ ...x, niveau: Number(x.niveau) })) : [];
